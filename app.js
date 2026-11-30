@@ -100,7 +100,12 @@ function teamPreset(team){
   }
   return null;
 }
-function matchesPreset(team,preset){return team.characterIds?.length===3&&preset.roles.every(id=>team.characterIds.includes(id));}
+function matchesPreset(team, preset) {
+  if (team.characterIds?.length !== 3 || preset.roles.length !== 3) return false;
+  const choiceId = id => pickerChoiceIdByMember.get(id) ?? id;
+  const roles = preset.roles.map(choiceId).sort();
+  return team.characterIds.map(choiceId).sort().every((id, index) => id === roles[index]);
+}
 function selectedCircuit(team,season){
   if(!team)return null;
   if(team.circuitId!==undefined)return season.circuits.find(c=>c.id===team.circuitId)??null;

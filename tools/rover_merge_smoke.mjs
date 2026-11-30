@@ -61,6 +61,47 @@ try {
   await page.locator('#character-search').fill('pbz');
   assert.equal(await page.locator('.character-choice:disabled').count(), 4);
   await page.keyboard.press('Escape');
+
+  // Apply one real damage block to a saved team with the other same-element ID.
+  const [canonical, alternate] = rovers.filter(rover => rover.name === '漂泊者·气动');
+  const {project} = JSON.parse(await readFile('afyg-replay/site/sample.json', 'utf8'));
+  project.name = '气动漂泊者单击测试';
+  project.matrixAxisType = 'full';
+  project.team[0] = { ...project.team[0], character: canonical.name, weapon: '千古洑流', echoes: [], triggerSets: [] };
+  project.lockedTeamNames = project.team.map(slot => slot.character);
+  project.lockedTeamKey = [...project.lockedTeamNames].sort().join(',');
+  const timeline = project.phases.timeline.data;
+  const block = timeline.damageBlocks.find(b => b.skillHits.length === 1 && b.skillHits[0].character === project.team[2].character);
+  timeline.damageBlocks = [block];
+  timeline.opBlocks = timeline.opBlocks.filter(op => op.id === block.sourceId);
+
+  const plan = structuredClone(template);
+  const allies = project.team.slice(1).map(slot => source.find(c => c.name === slot.character).id);
+  plan.planName = '漂泊者排轴回归';
+  plan.teams = [{ ...plan.teams[0], characterIds: [...allies, alternate.id] }];
+  await page.locator('#import-file').setInputFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) });
+  await page.waitForFunction(name => document.querySelector('#plan-select option:checked')?.textContent === name, plan.planName);
+  await page.evaluate(raw => localStorage.setItem('afyg-project-library-v1', JSON.stringify({items: [{id: 'rover', raw}]})), project);
+  await page.locator('#batch-afyg').click();
+  await page.locator('#batch-afyg-confirm').click();
+  await page.waitForFunction(() => !document.querySelector('#batch-afyg-dialog').open ||
+    (!document.querySelector('#batch-afyg-confirm').disabled && document.querySelector('#batch-afyg-status').textContent));
+  assert.ok(!await page.locator('#batch-afyg-dialog').isVisible(), await page.locator('#batch-afyg-status').textContent());
+
+  await page.reload();
+  await page.locator('#quick-team:enabled').waitFor();
+  const saved = await current();
+  assert.equal(saved.teams.length, 1);
+  assert.equal(saved.teams[0].id, plan.teams[0].id);
+  assert.deepEqual(saved.teams[0].characterIds, plan.teams[0].characterIds);
+  assert.deepEqual(saved.teams[0].projectPreset.roles, [canonical.id, ...allies]);
+  assert.ok(saved.teams[0].score > 0);
+
+  const wrongElement = structuredClone(saved);
+  wrongElement.teams[0].projectPreset.roles[0] = rovers.find(rover => rover.element !== canonical.element).id;
+  await page.locator('#import-file').setInputFiles({ name: 'wrong-element.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wrongElement)) });
+  await page.locator('#toast').filter({hasText: '工程预设与队伍角色不一致'}).waitFor();
+  assert.deepEqual(await current(), saved);
   assert.deepEqual(errors, []);
   console.log('PASS: four merged element options, exact approved icon, filters/pinyin/legacy-ID search, all eight legacy IDs preserved on edit/reload, shared stamina and same-team exclusion.');
 } finally { await browser.close(); }
