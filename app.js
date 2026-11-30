@@ -2527,9 +2527,10 @@ $('import-file').addEventListener('change', async event => {
         const bundled=await sample.json();
         library=JSON.parse(localStorage.getItem(key))??{items:[{id:'sample',raw:bundled}]};
       }
-      const entry=libraryEntry(library.items,raw),file=entry.edited??entry.raw;
+      const entry=libraryEntry(library.items,raw);
+      const projectFile=entry.edited??entry.raw;
       const before=localStorage.getItem(key);
-      await applyProject(file.project??file);
+      await applyProject(projectFile.project??projectFile);
       try{
         if(localStorage.getItem(key)!==before){
           library=JSON.parse(localStorage.getItem(key))??{items:[]};
