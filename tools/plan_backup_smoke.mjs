@@ -26,6 +26,20 @@ async function selected(name){
 async function download(button,f){const event=page.waitForEvent('download');await page.locator(button).click();await (await event).saveAs(f);}
 try{
  browser=await chromium.launch(options);await open(await browser.newContext());
+ const sample=JSON.parse(await readFile('afyg-replay/site/sample.json','utf8'));
+ sample.project.name='血线页导入样例';
+ await pick(sample);
+ const axisDialog=page.getByRole('dialog',{name:'核对导入轴类型'});
+ await axisDialog.or(page.locator('#toast.visible').filter({hasText:'导入失败'})).waitFor();
+ assert.ok(await axisDialog.isVisible(),await page.locator('#toast').textContent());
+ await axisDialog.getByRole('button',{name:'确认导入'}).click();
+ await page.locator('.team-bar').first().waitFor();
+ const importedTeam=(await active()).config.teams[0];
+ assert.equal(importedTeam.projectPreset.name,sample.project.name);
+ assert.ok(importedTeam.score>0);
+ const projects=await page.evaluate(()=>JSON.parse(localStorage.getItem('afyg-project-library-v1')));
+ assert.equal(projects.items.find(item=>item.id===projects.activeId).raw.project.name,sample.project.name);
+ await page.context().close();await open(await browser.newContext());
  await page.locator('#batch-afyg').click();await page.locator('#batch-afyg-confirm').click();
  await page.locator('.team-bar').first().waitFor();
  const fixture=await page.evaluate(k=>{
@@ -112,6 +126,7 @@ try{
  const missing=structuredClone(sized);missing.teams[0].projectPreset.hits.find(h=>!h.castOnly).damage={unknown:1};
  await rejectInput(missing,/导入失败.*抗性/);
  await rejectInput({...sized,teams:Array(41).fill(null)},/导入失败/);
+ await rejectInput({...sample,padding:' '.repeat(1_000_000)},/椰果原工程不能超过 1 MB/);
  await rejectInput(Buffer.from('{"version":1,'),/导入失败/);
  console.log('PASS matching legacy byte sizes, invalid hit indexes, damage maps and team count');
  const demo=JSON.parse(await readFile('tests/fixtures/demo.json'));
