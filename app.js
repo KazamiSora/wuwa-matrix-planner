@@ -454,7 +454,9 @@ function commitActivePlan(next) {
   planLibrary=next;
   enterActivePlan();
 }
+let planEpoch=0;
 function enterActivePlan() {
+  planEpoch++;
   state = structuredClone(activePlan().config);
   referencePreviewId = null;
   syncSeasonRuntime();
@@ -2241,10 +2243,10 @@ async function applyProject(project,projectId){
   if(!Array.isArray(project.team))throw Error('工程中缺少队伍配置');
   const roles=projectRoles(project);
   if(roles.length!==3||roles.some(id=>!id))throw Error('工程中有未识别的角色，请检查阵容');
-  const planId=planLibrary.activePlanId;
+  const epoch=planEpoch;
   const preset=await compileProjectPreset(project,roles,seasonDefinitions);
   if(ticket!==projectCalculation)throw Error('已开始新的工程计算');
-  if(planLibrary.activePlanId!==planId)throw Error('排布方案已切换，请在当前方案重新应用');
+  if(planEpoch!==epoch)throw Error('排布方案已切换，请在当前方案重新应用');
   if(projectId && JSON.parse(localStorage.getItem('afyg-project-library-v1')||'null')?.activeId!==projectId)throw Error('所选椰果工程已切换，请重新应用');
   return applyPreset(preset,preset.name);
 }
@@ -2258,10 +2260,10 @@ setupBatchProjects({
   },
   async apply(planId,groups,signal,progress){
     if(libraryRecoveryLocked||restoreError)throw Error('请先完成排布恢复');
-    const ticket=++projectCalculation,original=JSON.stringify(state),savedLibrary=localStorage.getItem(LIBRARY_STORAGE);
+    const epoch=planEpoch,ticket=++projectCalculation,original=JSON.stringify(state),savedLibrary=localStorage.getItem(LIBRARY_STORAGE);
     function checkCurrent(){
       signal.throwIfAborted();
-      if(ticket!==projectCalculation || planId!==planLibrary.activePlanId || original!==JSON.stringify(state) || savedLibrary!==localStorage.getItem(LIBRARY_STORAGE))
+      if(ticket!==projectCalculation || epoch!==planEpoch || planId!==planLibrary.activePlanId || original!==JSON.stringify(state) || savedLibrary!==localStorage.getItem(LIBRARY_STORAGE))
         throw Error('排布已变动，请关闭弹窗后重新选择。');
     }
     checkCurrent();
@@ -2513,22 +2515,29 @@ $('import-file').addEventListener('change', async event => {
   event.target.value='';
   try {
     const baseline=localStorage.getItem(LIBRARY_STORAGE),targetId=planLibrary.activePlanId;
+    const epoch=planEpoch;
+    const checkDestination=()=>{if(epoch!==planEpoch || targetId!==planLibrary.activePlanId)throw Error('读取期间排布已切换，请重新导入。');};
     const parsed=await readPlannerJSON(file);
+    checkDestination();
     const raw=parsed.engine==='wuwa-afyg-tool@441852a'&&parsed.result?parsed.project:parsed;
     const afyg=raw.project??raw;
     if(!Array.isArray(parsed.teams)&&Array.isArray(afyg.team)&&(afyg.phases||afyg.encounter)){
       if(file.size>1_000_000)throw Error('此入口的椰果原工程不能超过 1 MB。');
       if(!await confirmImportAxis(afyg))return;
+      checkDestination();
       const key='afyg-project-library-v1';
       let library=await refreshBundledProject();
+      checkDestination();
       if(!library){
         const sample=await fetch('/sample.json');
         if(!sample.ok)throw Error('无法读取内置工程');
         const bundled=await sample.json();
+        checkDestination();
         library=JSON.parse(localStorage.getItem(key))??{items:[{id:'sample',raw:bundled}]};
       }
       const entry=libraryEntry(library.items,raw),file=entry.edited??entry.raw;
       const before=localStorage.getItem(key);
+      checkDestination();
       await applyProject(file.project??file);
       try{
         if(localStorage.getItem(key)!==before){
