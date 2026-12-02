@@ -264,7 +264,7 @@ test('unsafe registry paths and invalid boss/wave values fail before use', () =>
   }
 });
 
-test('S3-1 maps the tower 20 source and projects the S2 rule through R30, flagging R16 onwards',()=>{
+test('S3-1 uses the corrected E-column HP at tower 20 and projects each slot linearly from R4 through R30',()=>{
   const s=getSeason('s3-phase1'),raw=readJson('data/matrix_content_20.json'),rows=buildSeasonScores(s.id).records;
   const source=Object.values(raw.waves).sort((a,b)=>a.wave-b.wave);
   assert.equal(getSeason({towerId:20}).id,s.id);
@@ -274,17 +274,23 @@ test('S3-1 maps the tower 20 source and projects the S2 rule through R30, flaggi
   assert.equal(s.circuits.length,4);
   for(const item of [...s.bosses,...s.characters,...s.circuits])assert.ok(existsSync(new URL('../'+item.icon_file,import.meta.url)));
   assert.match(s.bosses[3].specialProperties.join(''),/悖谬.*15%.*30%.*全属性抗性为0/);
+  const openingTenths=[[72962747n,80259023n],[124039682n,165829222n],[252056363n,252056363n]];
   let sum=0;
   rows.forEach((w,i)=>{
-    const chest=i%5===4;assert.equal(w.estimated,i>=75);assert.equal(w.kill_bonus,chest?1000:0);
-    if(i<15){
-      assert.equal(w.full_kill_points,source[i].max_points);assert.equal(w.max_hp,source[i].estimated_hp);
-      assert.equal(w.enemy_level,source[i].monster_level);assert.equal(w.points_per_damage,source[i].damega_rate/1e6);
-    }else{
-      const cents=1938895100n+96944755n*BigInt(i-14);
-      assert.equal(w.max_hp,Number(cents)/100);assert.equal(w.full_kill_points,Number(cents*(chest?1147n:1043n)/100000000n)+(chest?1000:0));
-    }
-    sum+=w.full_kill_points;assert.equal(w.cumulative_points_after,sum);
+    const chest=i%5===4,round=Math.floor(i/5),position=i%5;
+    assert.equal(w.round,round+1);assert.equal(w.boss_position,position+1);
+    assert.equal(w.estimated,i>=15);assert.equal(w.kill_bonus,chest?1000:0);
+    const milliHP=i<15 ? openingTenths[round][Number(chest)]*100n : 252056363n*100n+1260281815n*BigInt(i-14);
+    assert.equal(w.max_hp,Number(milliHP)/1000);
+    assert.equal(w.hp_status,i<15?'source':'inferred');
+    const rate=[[834,918],[960,1055],[1043,1147]][Math.min(round,2)][Number(chest)];
+    assert.equal(w.points_per_damage,rate/1e6);
+    if(i<15){assert.equal(w.enemy_level,source[i].monster_level);assert.equal(w.name,source[i].name);}
+    const points=Number(milliHP*BigInt(rate)/1000000000n)+(chest?1000:0);
+    assert.equal(w.full_kill_points,points);assert.equal(w.cumulative_points_before,sum);
+    sum+=points;assert.equal(w.cumulative_points_after,sum);
   });
-  assert.equal(sum,12464796);
+  assert.deepEqual([4,9,14].map(i=>rows[i].cumulative_points_after),[32707,98829,233895]);
+  assert.equal(rows[15].max_hp,26465918.115);assert.equal(rows[20].max_hp,32767327.19);
+  assert.equal(sum,16195278);
 });

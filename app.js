@@ -747,7 +747,7 @@ function openBossDetails(wave) {
   $('boss-total-points').textContent = `${fmt(wave.full_kill_points)} 分`;
   $('boss-total-points-label').textContent = `总分数${wave.provisional ? '（暂定）' : wave.estimated ? '（推算）' : ''}`;
   $('boss-total-hp-label').textContent = `总血量${wave.hp_status === 'estimated' ? '（估算）' : wave.hp_status === 'rule' ? '（按S2规则）' : wave.hp_status === 'provisional' ? '（暂定）' : wave.hp_status === 'inferred' ? '（推算）' : ''}`;
-  $('boss-total-hp').textContent = wave.max_hp == null ? '待确认' : fmt(wave.max_hp);
+  $('boss-total-hp').textContent = wave.max_hp == null ? '待确认' : wave.source_label==='R3基数线性递增' ? wave.max_hp.toLocaleString('zh-CN',{maximumFractionDigits:3}) : fmt(wave.max_hp);
   const notes = [];
   if (['inferred', 'provisional','estimated','rule'].includes(wave.hp_status) || wave.max_hp == null || wave.source_label === '同位次类比') notes.push(season.scoring.hpBasis || '本轮总血量尚未实测。');
   if (wave.provisional) notes.push(season.scoring.basis);
@@ -1564,7 +1564,7 @@ function renderTimeline() {
     segment.dataset.provisional = Boolean(wave.provisional);
     const reference = getSeason(wave.score_reference_season);
     const sourceNote = wave.provisional ? `（暂按${reference.season}-${reference.stage}相同出场位次计分）`
-      : wave.estimated ? `（按${wave.source_label==='S2递增规则'?'S2':wave.source_label === '原表' ? '原表' : '最新表'}规律推算）`
+      : wave.estimated ? `（按${wave.source_label==='R3基数线性递增'?'R3基数线性递增':wave.source_label === '原表' ? '原表' : '最新表'}规律推算）`
       : wave.source_label === '用户提供' ? '' : `（${wave.source_label}）`;
     segment.title = `R${wave.round} ${wave.name}${sourceNote}：伤害积分 ${fmt(wave.damage_points_at_full_hp)}${wave.kill_bonus ? '，击杀额外 1000 分' : ''}`;
     const art = element('img', 'boss-art'); art.src = bossMap.get(wave.name).icon_file; art.alt = ''; art.loading = 'lazy';

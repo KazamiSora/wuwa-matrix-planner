@@ -1,4 +1,4 @@
-"""Build S3-1 from the shipped Nanoka tower snapshot and the S2 progression rule."""
+"""Build only S3-1: tower 20 supplies the encounters/rates; the E-column table supplies HP."""
 import json
 from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
@@ -46,32 +46,42 @@ def build():
         bosses.append(dict(order=i,id=str(w['monster_id']),name=w['name'],alias=w['name'],icon_file=icon,
             specialProperties=props, resistances=dict(status='confirmed',highElement=high,source=PAGE,
             values={str(k):40 if k==high else 20 for k in range(1,7)},note='按矩阵常驻全抗20%、标注属性40%计。')))
-    waves=[]
-    base = Decimal(str(prior['scoring']['waves'][14]['maxHp']))
-    step = Decimal(str(prior['scoring']['waves'][15]['maxHp']))-base
-    for n in range(150):
-        rd,pos=divmod(n,5)
-        rate=Decimal(str(rows[min(rd,2)*5+pos]['damega_rate']))/1_000_000
-        kill=rows[min(rd,2)*5+pos]['kill_score']
-        if n<15:
-            w=rows[n]
-            assert w['round']==rd+1 and w['name']==bosses[pos]['name']
-            hp,points,status,formula=w['estimated_hp'],w['max_points'],'estimated',None
-        else:
-            hp=base+step*(n-14)
-            points=int((hp*rate).to_integral_value(rounding=ROUND_FLOOR))+kill
-            formula=f'=FLOOR({hp}*{rate},1)+{kill}'
-            hp=float(hp)
-            status='rule' if rd<15 else 'inferred'
-        waves.append(dict(round=rd+1,position=pos+1,maxHp=hp,pointsPerDamage=float(rate),fullPoints=points,
-                          sourceLabel='本期积分上限' if n<15 else 'S2递增规则',killBonus=kill,inferred=rd>=15,hpStatus=status,formula=formula,sourceCell=None))
-    basis='R1—R3 使用本期积分上限，血量为估算值；R4—R30 按 S2 同位次的血量递增及计分规则延伸，R16 起标注“推算”。宝箱满分已含击杀奖励 1,000 分。'
+    hp_source = read('data/s3_1_hp_source.json')
+    if (hp_source['seasonId'], hp_source['towerId'], hp_source['bossOrder']) != ('s3-phase1', 20, [b['name'] for b in bosses]):
+        raise ValueError('S3-1 HP source and boss order must match tower 20')
+    supplied = [[Decimal(cell) for cell in row] for row in hp_source['roundHp']]
+    if (len(supplied) != 3 or any(len(row) != 5 for row in supplied)
+            or any(not hp.is_finite() or hp <= 0 for row in supplied for hp in row)
+            or len(set(supplied[2])) != 1):
+        raise ValueError('Expected three complete HP rows and one common R3 base')
+    base = supplied[2][0]
+    fraction = Decimal(hp_source['linearStepFraction'])
+    waves = []
+    for index in range(30 * 5):
+        rd, pos = divmod(index, 5)
+        source = rows[min(rd, 2) * 5 + pos]
+        if source['name'] != bosses[pos]['name'] or source['round'] != min(rd+1, 3):
+            raise ValueError('Rate source does not match the expected encounter')
+        rate = Decimal(str(source['damega_rate'])) / 1_000_000
+        kill = source['kill_score']
+        inferred = rd >= len(supplied)
+        # R4 position 1 is step 1; the chest is the fifth equal step of each round.
+        hp = base * (1 + fraction * (index - 14)) if inferred else supplied[rd][pos]
+        points = int((hp * rate).to_integral_value(rounding=ROUND_FLOOR)) + kill
+        waves.append(dict(round=rd+1, position=pos+1, maxHp=float(hp), pointsPerDamage=float(rate),
+                          fullPoints=points, killBonus=kill, inferred=inferred,
+                          sourceLabel='R3基数线性递增' if inferred else 'E列血量',
+                          hpStatus='inferred' if inferred else 'source',
+                          formula=f'=FLOOR({hp}*{rate},1)+{kill}', sourceCell=None))
+    basis='R1—R3 按新表 E 列血量计分。R4—R30 以 R3 血量 25,205,636.3 为基数，每只增加基数的 5%，跨轮连续，均标注“推算”。每只伤害分向下取整，矩阵奇藏另外获得 1,000 击杀分。'
     return dict(schemaVersion=1,id='s3-phase1',name=name,season='S3',stage=1,towerId=20,modeName=raw['name'],
         maxRound=30,enemyLevels=[rows[i]['monster_level'] for i in (0,5,10)],enemyLevelBasis='R1—R3 使用本期各波等级，后续沿用 R3。',enemyLevelSource=DATA,
         source=PAGE,dataSource=DATA,bosses=bosses,stamina={**prior['stamina'],'bonusCharacterIds':bonus},circuits=circuits,characters=chars,
-        scoring=dict(status='source-and-inferred',basis=basis,basedOnSeason='s2-phase4',sourceLabel='本期与S2规则',
-                     sourceData='data/matrix_content_20.json',rounding='floor-per-boss',hpBasis=basis,
-                     chestKillBonus=1000,damageRules=prior['scoring']['damageRules'],waves=waves))
+        scoring=dict(status='source-and-inferred',basis=basis,basedOnSeason='s3-phase1',sourceLabel='E列血量',
+                     sourceData='data/s3_1_hp_source.json',rateSource='data/matrix_content_20.json',rounding='floor-per-boss',hpBasis=basis,
+                     chestKillBonus=rows[4]['kill_score'],
+                     damageRules=[dict(fromRound=r+1, normal=rows[5*r]['damega_rate']/1_000_000,
+                                       chest=rows[5*r+4]['damega_rate']/1_000_000) for r in range(3)],waves=waves))
 
 
 if __name__=='__main__':
