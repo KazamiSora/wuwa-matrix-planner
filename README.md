@@ -18,7 +18,7 @@ D4RK 的椰果工具箱计算引擎沿用其原 MIT 许可证及作者补充声�
 
 ## 下载和运行
 
-在 [Releases](https://github.com/KazamiSora/wuwa-matrix-planner/releases/tag/v0.5.17) 下载 `WuwaMatrixPlanner-v0.5.17-win-x64.zip`，完整解压后双击 **终焉矩阵血线排布.exe**。
+在 [Releases](https://github.com/KazamiSora/wuwa-matrix-planner/releases/tag/v0.6.0) 下载 `WuwaMatrixPlanner-v0.6.0-win-x64.zip`，完整解压后双击 **终焉矩阵血线排布.exe**。
 
 便携版适用于 Windows 10/11 x64，已附带运行时和本地头像，无需另装 Node.js 或 Python。窗口优先使用本机 Edge，其次 Chrome；都没有时会打开默认浏览器。
 
