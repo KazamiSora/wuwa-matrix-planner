@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>终焉矩阵血线排布 V0.5.17</title>
+  <title>终焉矩阵血线排布 V0.5.20</title>
   <link rel="icon" type="image/png" sizes="256x256" href="assets/app/lily.png">
   <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="calculation-overlay.css">
 </head>
 <body>
   <header class="app-header">
-    <a class="brand" href="./"><img class="brand-symbol" src="assets/app/lily.png" alt="莉莉" width="42" height="42"><span>终焉矩阵<span class="brand-sub">血线排布 / V0.5.17</span></span></a>
-    <div class="header-actions"><span class="stage-label">终焉矩阵S2-3（S2第三阶段） · 奇点扩张</span><button id="import-button" class="quiet">导入 JSON</button><button id="export-button">导出 JSON <span aria-hidden="true">↗</span></button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+    <a class="brand" href="./"><img class="brand-symbol" src="assets/app/lily.png" alt="莉莉" width="42" height="42"><span>终焉矩阵<span class="brand-sub">血线排布 / V0.5.20</span></span></a>
+    <div class="header-actions"><span class="stage-label">终焉矩阵S3-1（S3第一阶段） · 奇点扩张</span><button id="import-button" class="quiet">导入 JSON</button><button id="export-button">导出 JSON <span aria-hidden="true">↗</span></button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
   </header>
   <nav class="app-views" aria-label="功能页面" role="tablist">
     <button id="tab-planner" role="tab" aria-controls="planner-view" aria-selected="true">血线排布</button>
@@ -160,7 +160,7 @@
   </dialog>
   <dialog id="roster-scan" aria-labelledby="scan-title">
     <div class="dialog-header"><h2 id="scan-title">截图识别角色</h2><button type="button" id="close-roster-scan" aria-label="关闭截图识别">✕</button></div>
-    <p>在这里按 Ctrl+V 粘贴游戏「角色选择」截图。可连续粘贴多张，重叠角色会自动合并。</p>
+    <p>在这里按 Ctrl+V 粘贴游戏「角色选择」截图或库街区「共鸣者」长图。可连续粘贴多张，重叠角色会自动合并。</p>
     <div class="scan-controls"><label>已存名单<select id="scan-profiles"></select></label><label>名单名称<input maxlength="40" id="scan-name" placeholder="例如：主账号"></label></div>
     <p id="scan-status" role="status"></p><div id="scan-results"></div>
     <button type="button" id="scan-add">手动补一位</button>

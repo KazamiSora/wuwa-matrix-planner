@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {simulatePreset,circuitDamageRules,matrixFinalFactor} from '../score-axis.js';
-import {projectAxisRange,fullAxisTimes} from '../afyg-preset.js';
+import {projectAxisRange,fullAxisTimes,unisonEvents} from '../afyg-preset.js';
 
 test('full-axis startup and repeated cycle duration labels accumulate to the 120s end',()=>{
  const refs=['','30s启动','25s循环','25s循环','25s循环','结束'].map((name,i)=>({id:['left','a','b','c','d','right'][i],name,pos:i*100}));
@@ -193,4 +193,45 @@ test('only the last unfinished target after a kill has a 300-point minimum',()=>
  assert.equal(first.score,2);
  const completed=simulatePreset({cycles:1,hits:[shot(1000,0),shot(0,20)]},season,[waves[0],wave(2,500,20)],0);
  assert.equal(completed.score,510);
+});
+
+test('S3-1 circuit bonuses stay additive and old snapshots explicitly report missing paradox data',()=>{
+ const s=getSeason('s3-phase1'),target=s.bosses[3];
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9);
+ const factor=(hit,id,active=false)=>matrixFinalFactor({finalZone:1,...hit},target,0,circuitDamageRules(id),active);
+ near(factor({skill:true},'43'),1.40);
+ near(factor({},'43'),1.20);
+ near(factor({echo:true,unisonRounds:1},'45'),1.90);
+ near(factor({fusionBurst:true},'46',true),2.05);
+ near(factor({glacioDamage:true},'46',true),1.25);
+ assert.equal(circuitDamageRules('44'),null);
+ const key=[1,2,3,4,5,6].map(i=>target.resistances.values[i]).join(',');
+ const hits=Array.from({length:3},()=>({source:'心',name:'同奏',part:1,unisonRounds:1,damage:{[key]:100}}));
+ const r=simulatePreset({hits,cycles:1,roles:['1311'],bossEventVersion:2},s,[wave(4,0,10000)],0,()=>1);
+ assert.equal(r.applied,300);assert.equal(r.stages[0].stackEvents,undefined);assert.equal(r.stages[0].paradoxNeedsRefresh,true);
+});
+
+test('one explicit unison response per actor and grid cell, not per damage binding or ordinary intro',()=>{
+ const bound={character:'心',skillType:'变奏技能',hitName:'诸相同奏伤害'};
+ const opBlocks=[{id:'a',trackIndex:0,pos:1,desc:'响应同奏'},{id:'b',trackIndex:1,pos:2,desc:'响应同奏'},
+   {id:'c',trackIndex:0,pos:3,desc:'',intro:true}];
+ const t={opBlocks,damageBlocks:[{sourceId:'a',skillHits:[bound,bound]},{sourceId:'a',skillHits:[bound]}]};
+ const events=unisonEvents({team:[{character:'心'},{character:'锁暝'}]},t,new Map(opBlocks.map(o=>[o.id,o.pos])));
+ assert.deepEqual([...events].map(([actor,p])=>[actor,[...p]]),[['心',[1]],['锁暝',[2]]]);
+});
+
+test('paradox changes the triggering hit, caps at two, uses level-specific zero resist and resets across spawns',()=>{
+ const s=getSeason('s3-phase1'),boss=s.bosses[3],chest=s.bosses[4],res=b=>[1,2,3,4,5,6].map(i=>b.resistances.values[i]).join(',');
+ const ordinary='120|'+res(boss),other='120|'+res(chest),zero='120|0,0,0,0,0,0';
+ const hit={source:'心',name:'普攻',part:1,unisonRounds:1,finalZone:1.2,damage:{[ordinary]:120,[other]:100,[zero]:180}};
+ const response={name:'响应同奏',source:'心',castOnly:true,unisonResponse:true,part:1,damage:{}};
+ const run=(order,waves=[wave(4,0,1e6)],cycles=1,circuit=null)=>simulatePreset({hits:[response,hit],roundOrders:order,cycles,roles:['1311'],paradoxVersion:1,bossEventVersion:2,matrixLevelVersion:1},s,waves.map(w=>({...w,enemy_level:120})),0,(h,b,r)=>matrixFinalFactor(h,b,r,circuit));
+ const r=run([[1,0,1,1],[0,1,0,1]],undefined,2);
+ assert.equal(r.applied,120+135+135+225+225);
+ assert.deepEqual(r.stages[0].stackEvents.map(e=>[e.stacks,e.round,e.hit]),[[1,1,1],[2,2,3]]);
+ assert.equal(run([[0,0,1]],undefined,1,circuitDamageRules('45')).applied,180*(1+(30+25)/120));
+ const change=run([[0,1,0,1,1,0,1,1]], [wave(5,0,90),wave(4,45,220),wave(5,155,90),wave(4,200,1000)]);
+ assert.deepEqual(change.stages.map(x=>x.stacks),[undefined,1,undefined,0]);
+ assert.deepEqual(change.stages.map(x=>x.hits),[1,2,1,1]);
+ assert.equal(change.applied,90+220+90+120);
 });

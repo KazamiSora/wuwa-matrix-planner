@@ -13,7 +13,7 @@ test('all matrix stages use the confirmed S0 mapping and contain only matrix ros
   assert.deepEqual(catalog.seasons.map(season => season.label), ['S0-1','S0-2','S1-1','S1-2','S1-3','S2-1','S2-2','S2-3','S2-4']);
   assert.deepEqual(catalog.seasons.slice(0,3).map(season => season.towerId), [2,4,6]);
   assert.ok(catalog.seasons.slice(0,2).every(season => season.activityName === '矩阵叠兵' && season.namingSource === '用户自定义赛季名'));
-  assert.equal(read('config/seasons.json').seasons.length, 2, 'property references must not invent score/stamina seasons');
+  assert.equal(read('config/seasons.json').seasons.length, 3, 'property references must not invent score/stamina seasons');
   for (const season of catalog.seasons) {
     const source = sources.towers.find(tower => tower.towerId === season.towerId);
     assert.equal(source.mode, '奇点扩张');

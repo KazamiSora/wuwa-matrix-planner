@@ -26,6 +26,10 @@ async function selected(name){
 async function download(button,f){const event=page.waitForEvent('download');await page.locator(button).click();await (await event).saveAs(f);}
 try{
  browser=await chromium.launch(options);await open(await browser.newContext());
+ // A native project in the planner's shared file picker must reach the axis confirmation.
+ await pick(JSON.parse(await readFile('afyg-replay/site/sample.json','utf8')));
+ const cancelDialog=page.getByRole('dialog',{name:'核对导入轴类型'});
+ await cancelDialog.getByRole('button',{name:'取消'}).click();
  const sample=JSON.parse(await readFile('afyg-replay/site/sample.json','utf8'));
  sample.project.name='血线页导入样例';
  await pick(sample);

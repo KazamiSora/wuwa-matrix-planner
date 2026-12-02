@@ -10,8 +10,9 @@ import { simulatePreset, circuitDamageRules, matrixFinalFactor } from './score-a
 import simulationNotes from './config/simulation_notes.json' with {type:'json'};
 import defaultPairs from './config/default_pairs.json' with {type:'json'};
 import {refreshBundledProject} from './afyg-replay/site/execution-position.js';
-import { seasonDefinitions, damageProfileKey, enemyDefenseForLevel, getSeason, seasonStaminaRules, buildSeasonScores } from './season-config.js';
-const emptyLayout={version:1,towerId:18,matrixSeason:'s2-phase4',staminaSeason:'s2-phase4',matrixVersion:getSeason('s2-phase4').name,maxRound:2,pixelsPerPoint:.04,scoreMarker:null,teams:[]};
+import { seasonDefinitions, zeroResistances, damageProfileKey, enemyDefenseForLevel, getSeason, seasonStaminaRules, buildSeasonScores } from './season-config.js';
+const latestSeason=seasonDefinitions.at(-1);
+const emptyLayout={version:1,towerId:latestSeason.towerId,matrixSeason:latestSeason.id,staminaSeason:latestSeason.id,matrixVersion:latestSeason.name,maxRound:2,pixelsPerPoint:.04,scoreMarker:null,teams:[]};
 
 const $ = id => document.getElementById(id);
 for(const [title,body] of simulationNotes){
@@ -93,7 +94,7 @@ function teamPreset(team){
          (h.vulnerabilityZone===undefined||(Number.isFinite(h.vulnerabilityZone)&&h.vulnerabilityZone>=0)) &&
          (h.echoName===undefined||(typeof h.echoName==='string'&&h.echoName.length>0)) &&
          (h.glacioLayers===undefined||(Number.isInteger(h.glacioLayers)&&h.glacioLayers>=0)) &&
-         [h.echo,h.basic,h.liberation,h.tuneBreak,h.abnormal,h.frostbindStrike,h.statusApplication,h.glacioDamage].every(flag=>flag===undefined||typeof flag==='boolean')))throw Error('工程的回路计算数据无效，请重新应用');
+         [h.unisonResponse,h.echo,h.basic,h.skill,h.tremor,h.fusionBurst,h.liberation,h.tuneBreak,h.abnormal,h.frostbindStrike,h.statusApplication,h.glacioDamage].every(flag=>flag===undefined||typeof flag==='boolean')))throw Error('工程的回路计算数据无效，请重新应用');
       checkedProjectPresets.add(data);
     }
     return data;
@@ -137,7 +138,7 @@ function updatePresetScores(plan) {
         const circuit=selectedCircuit(team,season), rules=circuitDamageRules(circuit?.id);
         const factor=preset.matrixBuffVersion===1?(hit,boss,round,active)=>matrixFinalFactor(hit,boss,round,rules,active):undefined;
         let report=waiting?{reason:'请先填写前序队伍的分数'}:simulatePreset(preset,season,records,start,factor,team.forgetMode??'auto',rules);
-        if(report.end+manualLeft>records.at(-1).cumulative_points_after+1e-7)report={reason:'预设与后续队伍总分超出 R15'};
+        if(report.end+manualLeft>records.at(-1).cumulative_points_after+1e-7)report={reason:'预设与后续队伍总分超出 R'+season.maxRound};
         if(report.reason && preset.matrixLevelVersion!==1 && team.score>0){
           report={...report,score:team.score,reason:'沿用旧备份得分 '+fmt(team.score)+' 分。'+report.reason};
         }
@@ -362,7 +363,7 @@ function changeTeamDeletion(action) {
     const candidate = { ...structuredClone(state), teams: result.teams };
     const actualTotal = candidate.teams.reduce((sum, item) => sum + item.score, 0);
     const required = scores.records.find(wave => wave.cumulative_points_after >= actualTotal);
-    if (hasBloodline() && !required) throw new Error('队伍总分超出 R15 范围，请先调整已有队伍分数。');
+    if (hasBloodline() && !required) throw new Error('队伍总分超出 R'+getSeason(state).maxRound+' 范围，请先调整已有队伍分数。');
     if (required) candidate.maxRound = Math.max(candidate.maxRound, required.round);
     state = validatePlan(candidate, { allowStaminaConflicts: true });
 
@@ -478,7 +479,7 @@ function openPlanDialog(action) {
   $('plan-dialog-title').textContent = action === 'new' ? '新建排布' : action === 'copy' ? '复制排布' : '重命名排布';
   $('plan-name').value = action === 'new' ? uniquePlanName(`排布 ${planLibrary.plans.length + 1}`) : action === 'copy' ? uniquePlanName(`${activePlan().name} 副本`) : activePlan().name;
   $('plan-season-field').hidden = action !== 'new';
-  $('plan-season').value = action==='new'?'s2-phase4':matrixInfo(state).id; renderNewPlanSeasonNote();
+  $('plan-season').value = action==='new'?emptyLayout.matrixSeason:matrixInfo(state).id; renderNewPlanSeasonNote();
   $('plan-dialog-error').textContent = '';
   $('plan-dialog').showModal(); $('plan-name').select();
 }
@@ -494,7 +495,9 @@ function recoverBackup(value){
   }))];
   for(const team of restored.config.teams){
     const preset=teamPreset(team);
-    if(preset?.matrixLevelVersion===1 && preset.hits.some(hit=>!hit.castOnly && profiles.some(key=>!Object.hasOwn(hit.damage,key))))
+    const required=preset?.paradoxVersion===1 && season.id==='s3-phase1' && preset.hits.some(h=>h.unisonResponse)
+      ? [...profiles,...season.enemyLevels.map(level=>damageProfileKey(level,zeroResistances.join(',')))] : profiles;
+    if(preset?.matrixLevelVersion===1 && preset.hits.some(hit=>!hit.castOnly && required.some(key=>!Object.hasOwn(hit.damage,key))))
       throw Error('工程预设缺少本赛季的等级或抗性伤害数据。');
   }
   updatePresetScores(restored.config);
@@ -639,6 +642,11 @@ const bossPropertySeasons = bossPropertyData.seasons.map(reference => {
   if (!playable) return reference;
   return { ...reference, bosses: playable.bosses.map(boss => ({ ...reference.bosses.find(entry => entry.id === boss.id), ...boss })) };
 });
+for(const season of seasonDefinitions){
+  if(!bossPropertySeasons.some(p=>p.id===season.id)){
+    bossPropertySeasons.push({...season,label:season.season+'-'+season.stage});
+  }
+}
 function renderBossPropertyFilters() {
   $('boss-season-filters').replaceChildren(element('span', 'muted', '赛季'));
   for (const [value, label] of [['all', '全部'], ...bossPropertySeasons.map(season => [season.label, season.label])]) {
@@ -738,10 +746,10 @@ function openBossDetails(wave) {
   $('boss-dialog-portrait').src = boss.icon_file;
   $('boss-total-points').textContent = `${fmt(wave.full_kill_points)} 分`;
   $('boss-total-points-label').textContent = `总分数${wave.provisional ? '（暂定）' : wave.estimated ? '（推算）' : ''}`;
-  $('boss-total-hp-label').textContent = `总血量${wave.hp_status === 'provisional' ? '（暂定）' : wave.hp_status === 'inferred' ? '（推算）' : ''}`;
+  $('boss-total-hp-label').textContent = `总血量${wave.hp_status === 'estimated' ? '（估算）' : wave.hp_status === 'rule' ? '（按S2规则）' : wave.hp_status === 'provisional' ? '（暂定）' : wave.hp_status === 'inferred' ? '（推算）' : ''}`;
   $('boss-total-hp').textContent = wave.max_hp == null ? '待确认' : fmt(wave.max_hp);
   const notes = [];
-  if (['inferred', 'provisional'].includes(wave.hp_status) || wave.max_hp == null || wave.source_label === '同位次类比') notes.push(season.scoring.hpBasis || '本轮总血量尚未实测。');
+  if (['inferred', 'provisional','estimated','rule'].includes(wave.hp_status) || wave.max_hp == null || wave.source_label === '同位次类比') notes.push(season.scoring.hpBasis || '本轮总血量尚未实测。');
   if (wave.provisional) notes.push(season.scoring.basis);
   if (wave.points_per_damage != null) {
     const coefficient = wave.points_per_damage.toLocaleString('zh-CN', { maximumFractionDigits: 12 });
@@ -1041,6 +1049,7 @@ function renderEditor() {
   if(circuit && !preset)status='已记录本队回路，手填分数按原值使用。';
   else if(preset && preset.matrixBuffVersion!==1)status='此旧预设缺少逐击标签，请在椰果工程中选中原工程并重新应用。';
   else if(circuit && !circuitDamageRules(circuit.id))status='本回路已记录，触发效果尚未参与推演。';
+  else if(circuit?.id==='46')status='按工程标注的异常附加事件计算 30 秒终伤，聚爆效应伤害另加 80%。';
   else if(circuitDamageRules(circuit?.id)?.afterApplication)status='异常附加后刷新 30 秒，当前目标终伤 +25%；霜渐伤害另加 80%。可在工程动作备注中标注「附加异常效应」。';
   else if(circuitDamageRules(circuit?.id)?.unison)status='按响应同奏和声骸命中结算；护盾触发暂未建模。';
   $('team-circuit-note').textContent=[circuit?.description,status].filter(Boolean).join('\n');
@@ -1230,11 +1239,12 @@ function renderInspector() {
         }else if(stage.uncreditedScore!==undefined){
           line.append(element('small','muted',`转火所得 ${fmt(stage.uncreditedScore)} 分，未满 300 分，按 0 分计`));
         }
+        if(stage.paradoxNeedsRefresh)line.append(element('small','muted','旧快照未计入悖谬，请重新应用原椰果工程。'));
         if(stage.stackEvents){
           const label=stage.stackLabel;
-          line.append(element('small','muted',label+' '+stage.stacks+' 层'));
+          line.append(element('small','muted',label+' '+stage.stacks+' 层'+(label==='悖谬'&&stage.stacks===2?' · 全抗 0%':'')));
           if(stage.stackEvents.length){
-            line.append(element('small','muted',stage.stackEvents.map(e=>(e.trigger==='谐度破坏' && teamPreset(team).cycles>1?'第 '+e.round+' 轮 · ':'')+(e.castOnly?(e.hit?'第 '+e.hit+' 击后':'首击前'):'第 '+e.hit+' 击')+' '+e.trigger).join(' → ')));
+            line.append(element('small','muted',stage.stackEvents.map(e=>((label==='悖谬'||e.trigger==='谐度破坏') && teamPreset(team).cycles>1?'第 '+e.round+' 轮 · ':'')+(e.castOnly?(e.hit?'第 '+e.hit+' 击后':'首击前'):'第 '+e.hit+' 击')+' '+e.trigger).join(' → ')));
           }
         }
         if(stage.hiyukiTeamFinal){
@@ -1248,11 +1258,11 @@ function renderInspector() {
         const circuit=selectedCircuit(team,getSeason(state)),rules=circuitDamageRules(circuit?.id);
         const label=rules?circuit.name+'已计入':circuit?circuit.name+'（仅记录）':'无回路';
         const season=getSeason(state);
-        const note=season.id!=='s2-phase4'?'无冠者的同奏增伤按当前目标逐击结算':
+        const note=season.id==='s3-phase1'?'飞廉之猩按谐度破坏叠层，海维夏按已标注的震谐伤害计入终伤加成；天演溯心响应同奏当击叠悖谬，两层全抗归零；无常凶鹭的生命条件和海维夏的偏移触发暂仅展示。':season.id!=='s2-phase4'?'无冠者的同奏增伤按当前目标逐击结算':
           preset.bossEventVersion===2?'迷航按角色首次输出和特殊施放叠层；装备声骸 Q 伤害按 2 层计算':'请重新应用此工程，以载入逐击易伤区并结算 S2-4 Boss 性质';
         box.append(element('p','muted preset-note',label+' · '+note));
       }
-      if(report.capped)box.append(element('p','muted preset-note','已到 R15 血线终点。'));
+      if(report.capped)box.append(element('p','muted preset-note','已到 R'+getSeason(state).maxRound+' 血线终点。'));
     }
   }
   $('selection-name').textContent = team?.name || '尚未选择队伍';
@@ -1554,7 +1564,7 @@ function renderTimeline() {
     segment.dataset.provisional = Boolean(wave.provisional);
     const reference = getSeason(wave.score_reference_season);
     const sourceNote = wave.provisional ? `（暂按${reference.season}-${reference.stage}相同出场位次计分）`
-      : wave.estimated ? `（按${wave.source_label === '原表' ? '原表' : '最新表'}规律推算）`
+      : wave.estimated ? `（按${wave.source_label==='S2递增规则'?'S2':wave.source_label === '原表' ? '原表' : '最新表'}规律推算）`
       : wave.source_label === '用户提供' ? '' : `（${wave.source_label}）`;
     segment.title = `R${wave.round} ${wave.name}${sourceNote}：伤害积分 ${fmt(wave.damage_points_at_full_hp)}${wave.kill_bonus ? '，击杀额外 1000 分' : ''}`;
     const art = element('img', 'boss-art'); art.src = bossMap.get(wave.name).icon_file; art.alt = ''; art.loading = 'lazy';
@@ -2677,5 +2687,5 @@ $('open-roster-scan').disabled=false;
 renderRestoreWarning();
 if (!restoreError) persist();
 if (repairedRosters && !restoreError) toast('已保留队伍与分数，无法识别或同队重复的角色已标为待补选；原始配置备份已保留。');
-else if (removedOutOfRangeMarker && !restoreError) toast('已移除超出 R15 的旧目标标记，队伍与分数已保留。');
+else if (removedOutOfRangeMarker && !restoreError) toast('已移除超出当前血线的旧目标标记，队伍与分数已保留。');
 if (disabledIsolationNotice && !restoreError) { $('disabled-removal-notice').textContent = disabledIsolationNotice; $('disabled-removal-notice').hidden = false; toast(disabledIsolationNotice); }

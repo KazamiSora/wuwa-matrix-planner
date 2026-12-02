@@ -280,7 +280,7 @@ export function validateConfig(value, characterIds, records, identityById = new 
 export const MIN_ZOOM = 0.000001;
 export const MAX_ZOOM = 0.24;
 
-import { getSeason,damageProfileKey } from './season-config.js';
+import { getSeason,damageProfileKey,zeroResistances } from './season-config.js';
 import matrixDamageRules from './config/matrix_damage_rules.json' with {type:'json'};
 import characters from './data/characters.json' with {type:'json'};
 import {specialEchoCast} from './cingulum.js';
@@ -295,6 +295,8 @@ export function matrixFinalFactor(hit,boss,round,circuit,applicationActive=false
   let extra=circuit?.all??0;
   if(responding)extra+=(circuit?.unison??0)+(matrixDamageRules.bosses[boss.id]?.unison??0);
   if(hit.echo)extra+=circuit?.echo??0;
+  if(hit.skill)extra+=circuit?.skill??0;
+  if(hit.fusionBurst)extra+=circuit?.fusionBurst??0;
   if(hit.basic)extra+=circuit?.basic??0;
   if(hit.liberation)extra+=circuit?.liberation??0;
   if(applicationActive)extra+=circuit?.afterApplication??0;
@@ -310,7 +312,9 @@ function recordStack(hit,stage,rule,round,roster,mode){
     stage.stacks++;
     stage.stackEvents.push({key,hit:stage.hits+(hit.castOnly?0:1),round:round+1,trigger,stacks:stage.stacks,castOnly:!!hit.castOnly});
   }
-  if(rule.tuneBreak && (hit.tuneBreak || hit.name==='谐度破坏') && hit.part===1){
+  if(rule.unisonResponseFinal && hit.unisonResponse){
+    add('unison',hit.source+'响应同奏',true);
+  }else if(rule.tuneBreak && (hit.tuneBreak || hit.name==='谐度破坏') && hit.part===1){
     add('break','谐度破坏',true);
   }else if(rule.echo){
     if(!hit.castOnly && !hit.offField && roster.has(hit.source))add('role:'+hit.source,hit.source+'首次输出');
@@ -337,7 +341,7 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
   let end = start, applied = 0, lost = 0, bonuses = 0, kills = 0, count = 0;
   const stages = [];
   const roster=new Set((preset.roles??[]).map(id=>roleNames.get(id)));
-  const timedCircuit=season.id==='s2-phase4' && circuit?.applicationSeconds;
+  const timedCircuit=circuit?.applicationSeconds;
   if(timedCircuit && (!Array.isArray(preset.roundSeconds)||preset.roundSeconds.length!==preset.cycles))
     return {reason:'请重新应用椰果工程以载入异常附加事件和计时。'};
   let roundStart=0;
@@ -347,15 +351,16 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
       if (index === waves.length) break;
       const wave = waves[index];
       const boss=season.bosses[wave.boss_position-1];
-      const rule=damageFactor && preset.bossEventVersion===2 && season.id==='s2-phase4'?matrixDamageRules.s2Phase4Bosses[boss.id]:null;
+      const supportedBoss=season.id==='s2-phase4' || (season.id==='s3-phase1' && boss.id==='607750002');
+      const rule=damageFactor && preset.bossEventVersion===2 ? (supportedBoss?matrixDamageRules.s2Phase4Bosses[boss.id]:season.id==='s3-phase1'?matrixDamageRules.s3Phase1Bosses[boss.id]:null) : null;
       const statusOnly=hit.castOnly && hit.statusApplication;
-      if(hit.castOnly && !rule?.echo && !(timedCircuit&&statusOnly))continue;
-      const profile=damageProfileKey(wave.enemy_level??100,keys[wave.boss_position-1]);
-      const baseDamage = hit.castOnly?0:hit.damage[profile];
-      if (!Number.isFinite(baseDamage)) return { reason: '此预设缺少当前 Boss 的等级和抗性组合，请重新应用椰果工程。' };
+      const paradox=rule?.unisonResponseFinal && preset.paradoxVersion===1;
+      if(hit.castOnly && hit.unisonResponse && !paradox)continue;
+      if(hit.castOnly && !rule?.echo && !(paradox&&hit.unisonResponse) && !(timedCircuit&&statusOnly))continue;
       if (stages.at(-1)?.index !== index){
         const next={index, name: 'R'+wave.round+' '+wave.name, score:0, lost:0, hits:0};
-        if(rule?.maxStacks)Object.assign(next,{stacks:0,stackLabel:rule.echo?'迷航':'谐度破坏',stackEvents:[]});
+        if(rule?.unisonResponseFinal && !paradox)next.paradoxNeedsRefresh=true;
+        if(paradox || rule?.maxStacks && !rule.unisonResponseFinal)Object.assign(next,{stacks:0,stackLabel:paradox?'悖谬':rule.echo?'迷航':'谐度破坏',stackEvents:[]});
         if(rule?.hiyukiTeamFinal && roster.has('绯雪'))next.hiyukiTeamFinal=rule.hiyukiTeamFinal;
         stages.push(next);
       }
@@ -365,20 +370,26 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
         return {reason:'异常效应强化需要伤害区间的参考线计时，请补齐工程计时后重新应用。'};
       const applicationActive=!!timedCircuit && time!==null && time<(stage.applicationUntil??-Infinity);
       if(timedCircuit && hit.statusApplication)stage.applicationUntil=time+timedCircuit;
+      if(paradox && hit.unisonResponse)recordStack(hit,stage,rule,round,roster,forgetMode);
       if(hit.castOnly){if(rule?.echo)recordStack(hit,stage,rule,round,roster,forgetMode);continue;}
+      const res=paradox && stage.stacks===rule.maxStacks ? zeroResistances.join(',') : keys[wave.boss_position-1];
+      const profile=damageProfileKey(wave.enemy_level??100,res);
+      const baseDamage=hit.damage[profile];
+      if(!Number.isFinite(baseDamage))return {reason:'此预设缺少当前 Boss 的等级和抗性组合，请重新应用椰果工程。'};
       let factor=damageFactor?damageFactor(hit,boss,round,applicationActive):1;
       if(rule){
         const equippedEcho=hit.echoName || (hit.echo && /\(声骸技能\)$/.test(hit.name));
         const damageStacks=rule.echo && equippedEcho ? 2 : (stage.stacks??0);
-        let extra=damageStacks*(rule.tuneBreak??rule.echo??0);
+        let extra=damageStacks*(rule.tuneBreak??rule.echo??rule.unisonResponseFinal??0);
         if(rule.fullStacks && damageStacks===rule.maxStacks)extra+=rule.fullStacks;
         if(hit.abnormal)extra+=rule.abnormal??0;
+        if(hit.tremor)extra+=rule.tremor??0;
         extra+=stage.hiyukiTeamFinal??0;
         if((hit.finalZone??1)>0)factor+=extra/(100*(hit.finalZone??1));
         const vulnerability=hit.vulnerabilityZone??1;
         if(rule.vulnerability && vulnerability>0)factor*=Math.max(0,1+rule.vulnerability/(100*vulnerability));
         // The triggering hit uses the previous stack count, including the fifth Echo.
-        if(rule.maxStacks)recordStack(hit,stage,rule,round,roster,forgetMode);
+        if(rule.maxStacks && !rule.unisonResponseFinal)recordStack(hit,stage,rule,round,roster,forgetMode);
       }
       const damage=baseDamage*Math.max(0,factor);
       const effective = Math.min(hp, damage);

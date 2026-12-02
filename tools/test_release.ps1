@@ -60,11 +60,12 @@ try {
     $scores = Invoke-RestMethod -Uri "$baseUrl/data/scores.json"
     if ($scores.records.Count -ne 75 -or $scores.max_round -ne 15) { throw 'Score data mismatch.' }
     $registry = Invoke-RestMethod -Uri "$baseUrl/config/seasons.json"
-    if (@($registry.seasons).Count -ne 2) { throw 'Season registry mismatch.' }
+    if (@($registry.seasons).Count -ne 3) { throw 'Season registry mismatch.' }
     $assetPaths = @()
     foreach ($definition in $registry.seasons) {
         $season = Invoke-RestMethod -Uri "$baseUrl/$($definition.file)"
-        if ($season.id -ne $definition.id -or $season.maxRound -ne 15 -or @($season.scoring.waves).Count -ne 75) { throw "Season data mismatch: $($definition.id)" }
+        $rounds = if ($definition.id -eq 's3-phase1') { 30 } else { 15 }
+        if ($season.id -ne $definition.id -or $season.maxRound -ne $rounds -or @($season.scoring.waves).Count -ne (5*$rounds)) { throw "Season data mismatch: $($definition.id)" }
         $expected = Get-Content -LiteralPath (Join-Path $projectRoot $definition.file) -Raw -Encoding UTF8 | ConvertFrom-Json
         if (($season | ConvertTo-Json -Depth 50 -Compress) -ne ($expected | ConvertTo-Json -Depth 50 -Compress)) { throw "Packaged season config differs from source: $($definition.id)" }
         $assetPaths += @($season.bosses) + @($season.circuits) + @($season.characters) | ForEach-Object { $_.icon_file }
@@ -87,7 +88,7 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Packaged browser checks failed: $script" }
         }
     } finally { Pop-Location }
-    Write-Output "PASS: $($manifest.fileCount) file hashes and sizes; no PATH Node.js; packaged EXE; $displayVersion API and UI; bundled R15 season configs and assets; second launch reuse; full browser, multi-plan, Boss-detail, enlarged picker and team-overview workflows."
+    Write-Output "PASS: $($manifest.fileCount) file hashes and sizes; no PATH Node.js; packaged EXE; $displayVersion API and UI; bundled R15/R30 season configs and assets; second launch reuse; full browser, multi-plan, Boss-detail, enlarged picker and team-overview workflows."
 } finally {
     if ($serverProcessId) {
         try {

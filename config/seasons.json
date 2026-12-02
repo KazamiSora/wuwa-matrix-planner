@@ -9,6 +9,10 @@
     {
       "id": "s2-phase4",
       "file": "config/seasons/s2-4.json"
+    },
+    {
+      "id": "s3-phase1",
+      "file": "config/seasons/s3-1.json"
     }
   ]
 }

@@ -31,6 +31,41 @@ function cardLines({data,width,height}){
   }
   return found.sort((a,b)=>Math.abs(a.y-b.y)<Math.min(a.w,b.w)*.12?a.x-b.x:a.y-b.y);
 }
+// On KuroBBS posters the name is printed on a charcoal strip immediately
+// below a square portrait. Its white gutters distinguish it from the game UI.
+function communityCards({data,width,height}){
+  const cards=[];
+  function dark(x,y){
+    const i=(y*width+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+    return r>=43 && r<=86 && Math.max(r,g,b)-Math.min(r,g,b)<15;
+  }
+  function pale(x,y){
+    if(x<0||x>=width)return true;
+    const i=(y*width+x)*4;return Math.min(data[i],data[i+1],data[i+2])>201;
+  }
+  for(let y=1;y<height;y+=2){
+    let start=-1;
+    for(let x=0;x<=width;x++){
+      if(x<width&&dark(x,y)){if(start<0)start=x;continue;}
+      if(start<0)continue;
+      const left=start,w=x-start;start=-1;
+      if(w<38 || y<w*.90 || !pale(left-Math.max(3,Math.round(w*.035)),y) || !pale(x+Math.max(3,Math.round(w*.035)),y))continue;
+      if(cards.some(c=>Math.abs(c.x-left)<w*.10 && y>=c.y-2 && y<c.y+.38*c.w))continue;
+      const probes=[.05,.10,.16,.84,.90,.95].map(f=>left+Math.floor(f*w));
+      const band=row=>row>=0&&row<height&&probes.filter(px=>dark(px,row)).length>=4;
+      let top=y,bottom=y;
+      while(top>0 && y-top<w*.38 && band(top-1))top--;
+      while(bottom+1<height && bottom-top<w*.4 && band(bottom+1))bottom++;
+      if(bottom-top<w*.21 || bottom-top>w*.35 || top<w*.95)continue;
+      const gutter=Math.max(3,Math.round(w*.035));
+      if(![top-Math.floor(w*.25),top+Math.floor((bottom-top)*.25),bottom].every(row=>pale(left-gutter,row)&&pale(x+gutter,row)))continue;
+      const below=bottom+gutter;
+      if(below<height && ![.15,.5,.85].every(f=>pale(left+Math.floor(w*f),below)))continue;
+      cards.push({x:left,y:top,w});
+    }
+  }
+  return cards.sort((a,b)=>Math.abs(a.y-b.y)<Math.min(a.w,b.w)*.12?a.x-b.x:a.y-b.y);
+}
 let templatePromise;
 async function loadTemplates(characters){
   const skins=await fetch(skinManifest).then(r=>r.json());
@@ -90,21 +125,57 @@ function glyphs(im){
   return parts;
 }
 let digits;
-function readLevel(img,c){
+// Enclosed spaces distinguish similar digit silhouettes (especially 8 vs 6).
+function glyphHoles(bits){
+  const seen=new Uint8Array(bits.length);
+  let holes=0;
+  for(let i=0;i<bits.length;i++){
+    if(bits[i]||seen[i])continue;
+    const queue=[i];seen[i]=1;
+    let exterior=false;
+    for(let n=0;n<queue.length;n++){
+      const j=queue[n],x=j%12,y=Math.floor(j/12);
+      if(!x||x===11||!y||y===17)exterior=true;
+      for(const k of [x>0?j-1:-1,x<11?j+1:-1,j-12,j+12]){
+        if(k>=0&&k<bits.length&&!bits[k]&&!seen[k]){seen[k]=1;queue.push(k);}
+      }
+    }
+    if(!exterior&&queue.length>=3)holes++;
+  }
+  return holes;
+}
+function readLevel(img,c,community){
   if(!digits){
     digits=[];
     for(const font of ['Arial','Segoe UI','Microsoft YaHei'])for(const weight of [500,700])for(let d=0;d<10;d++){
       const cv=document.createElement('canvas');cv.width=48;cv.height=48;const ctx=cv.getContext('2d');ctx.font=weight+' 36px "'+font+'"';ctx.fillStyle='white';ctx.fillText(String(d),5,38);
-      const g=glyphs(ctx.getImageData(0,0,48,48))[0];if(g)digits.push({...g,d});
+      const g=glyphs(ctx.getImageData(0,0,48,48))[0];if(g)digits.push({...g,d,holes:glyphHoles(g.bits)});
     }
   }
-  const im=canvasImage(img,c.x+c.w*.45,c.y+c.w*.015,c.w*.54,c.w*.216,108,43);
+  const im=community?canvasImage(img,c.x+c.w*.48,c.y-c.w*.131,c.w*.51,c.w*.124,128,31):canvasImage(img,c.x+c.w*.45,c.y+c.w*.015,c.w*.54,c.w*.216,108,43);
+  if(!community)return levelFromBadge(im);
+  // JPEG and scaling change the apparent weight of small white digits.
+  // Accept a level only when multiple binarizations agree.
+  const mask=new ImageData(im.width,im.height),votes=new Map();
+  const center=c.w<150?180:198;
+  for(const step of [-20,-10,0,10,20]){
+    for(let i=0;i<im.data.length;i+=4){
+      const ink=Math.min(im.data[i],im.data[i+1],im.data[i+2])>center+step?255:0;
+      mask.data[i]=mask.data[i+1]=mask.data[i+2]=ink;
+    }
+    const level=levelFromBadge(mask,true);
+    if(level!==null)votes.set(level,(votes.get(level)??0)+1);
+  }
+  return [...votes].find(([,count])=>count>=3)?.[0]??null;
+}
+function levelFromBadge(im,checkHoles=false){
   const parts=glyphs(im),dot=parts.findLastIndex(p=>p.h<10&&p.w<10);
   if(dot<0)return null;
   const numbers=parts.slice(dot+1);if(!numbers.length||numbers.length>2)return null;
   let val=0;
   for(const g of numbers){
-    const ranked=digits.map(t=>({d:t.d,err:t.bits.reduce((s,v,i)=>s+Math.abs(v-g.bits[i]),0)/216+.12*Math.abs(t.w/t.h-g.w/g.h)})).sort((a,b)=>a.err-b.err);
+    const holes=checkHoles?glyphHoles(g.bits):0;
+    const ranked=digits.map(t=>({d:t.d,err:t.bits.reduce((s,v,i)=>s+Math.abs(v-g.bits[i]),0)/216+.12*Math.abs(t.w/t.h-g.w/g.h)+(checkHoles ? .09*Math.abs(t.holes-holes) : 0)})).sort((a,b)=>a.err-b.err);
     if(g.h<12||ranked[0].err>.32)return null;
     val=val*10+ranked[0].d;
   }
@@ -115,9 +186,12 @@ export async function recognizeRoster(blob,characters){
   try{
     if(img.width*img.height>36e6)throw Error('图片过大，请分两次粘贴');
     const templates=await (templatePromise??=loadTemplates(characters).catch(err=>{templatePromise=null;throw err;}));
-    const scale=Math.min(1,1800/Math.max(img.width,img.height));
-    const resized=canvasImage(img,0,0,img.width,img.height,Math.round(img.width*scale),Math.round(img.height*scale));
-    const cards=cardLines(resized),result=[];
+    const posterScale=Math.min(1,1200/img.width,7200/img.height);
+    const poster=communityCards(canvasImage(img,0,0,img.width,img.height,Math.max(1,Math.round(img.width*posterScale)),Math.max(1,Math.round(img.height*posterScale))));
+    const community=poster.length>0;
+    const scale=community?posterScale:Math.min(1,1800/Math.max(img.width,img.height));
+    const cards=community?poster:cardLines(canvasImage(img,0,0,img.width,img.height,Math.round(img.width*scale),Math.round(img.height*scale)));
+    const result=[];
     for(const box of cards){
       const c={x:box.x/scale,y:box.y/scale,w:box.w/scale};
       const samples=[1,.94,1.06].map(k=>canvasImage(img,c.x+(1-k)*c.w/2,c.y-c.w*k,c.w*k,c.w*k,size,size).data);
@@ -133,7 +207,9 @@ export async function recognizeRoster(blob,characters){
       }
       const preview=document.createElement('canvas');preview.width=64;preview.height=64;
       preview.getContext('2d').drawImage(img,c.x,c.y-c.w,c.w,c.w,0,0,64,64);
-      result.push({id:best.err<=42&&ranked[1].err-best.err>=2?id:null,level:readLevel(img,c),skin:variant.skin??'',preview:preview.toDataURL('image/webp'),box:c});
+      // Two skins of the same resonator can have almost identical faces.
+      const rival=ranked.find(candidate=>!candidate.t.variants.some(v=>best.t.variants.some(b=>b.id===v.id)));
+      result.push({id:best.err<=42&&(!rival||rival.err-best.err>=2)?id:null,level:readLevel(img,c,community),skin:variant.skin??'',preview:preview.toDataURL('image/webp'),box:c});
     }
     return result;
   }finally{img.close();}
@@ -214,7 +290,7 @@ export function setupRosterScan({characters,choices,toChoice,preview,save,curren
           if(prior){if(match.level!=null)prior.level=Math.max(prior.level||0,match.level);}
           else rows.push({id:id||'',level:match.level,preview:match.preview});
         }
-        get('scan-status').textContent='第 '+batch+' 张读到 '+matches.length+' 张角色卡，累计 '+Object.keys(levels()).length+' 位。'+(matches.length?'可继续粘贴或校正下方名单。':'请保留完整头像、底部色条和等级。');
+        get('scan-status').textContent='第 '+batch+' 张读到 '+matches.length+' 张角色卡，累计 '+Object.keys(levels()).length+' 位。'+(matches.length?'可继续粘贴或校正下方名单。':'请保留完整角色卡、等级，以及底部的色条或姓名栏。');
       }catch(err){if(seq===generation)get('scan-status').textContent='识别失败：'+err.message;}
       finally{if(seq===generation){pending--;render();}}
     });

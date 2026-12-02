@@ -14,8 +14,8 @@ try {
   await mkdir('outputs', { recursive: true });
   await seedTestPlans(page);await page.goto(process.env.MATRIX_URL || 'http://127.0.0.1:4173');
   await page.locator('.team-bar').first().waitFor();
-  assert.equal(await page.locator('#stamina-season option').count(), 9);
-  assert.equal(await page.locator('#plan-season option').count(), 2);
+  assert.equal(await page.locator('#stamina-season option').count(), 10);
+  assert.equal(await page.locator('#plan-season option').count(), 3);
   const original = await library();
   const bars = await page.locator('.team-bar').evaluateAll(nodes => nodes.map(node => [node.dataset.id, node.style.left, node.style.width]));
   const bosses = await page.locator('.boss-name').allTextContents();
@@ -50,7 +50,7 @@ try {
   assert.match(await page.locator('#matrix-stamina-enhancements').innerText(), /洛瑟菈/);
   assert.deepEqual(await page.locator('.boss-name').allTextContents(), bosses);
   await page.locator('#new-plan').click();
-  assert.deepEqual(await page.locator('#plan-season option').evaluateAll(nodes => nodes.map(node => node.value)), ['s2-phase3','s2-phase4']);
+  assert.deepEqual(await page.locator('#plan-season option').evaluateAll(nodes => nodes.map(node => node.value)), ['s2-phase3','s2-phase4','s3-phase1']);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#stamina-season').selectOption('s0-phase2');
@@ -59,5 +59,5 @@ try {
   await page.reload(); await page.locator('.team-bar').first().waitFor();
   assert.equal(await page.locator('#stamina-season').inputValue(), 's2-phase4');
   assert.deepEqual(errors, []);
-  console.log('PASS: all nine circuit periods, seven read-only historical views, unchanged teams/scores/stamina/axis, reference export, two-only new-plan choices, current bonuses and mobile.');
+  console.log('PASS: all ten period choices, seven read-only historical views, unchanged teams/scores/stamina/axis, reference export, three playable new-plan choices, current bonuses and mobile.');
 } finally { await browser.close(); }

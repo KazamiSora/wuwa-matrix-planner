@@ -111,7 +111,15 @@ def main():
             {'id': 's2-phase4', 'file': 'config/seasons/s2-4.json'},
         ],
     }
-    write_new_file(ROOT / 'config' / 'seasons.json', registry, args.force)
+    registry_path = ROOT / 'config' / 'seasons.json'
+    if registry_path.exists():
+        existing = read_json('config/seasons.json')
+        known = {item['id'] for item in registry['seasons']}
+        registry['seasons'].extend(item for item in existing['seasons'] if item['id'] not in known)
+        registry['defaultSeason'] = existing['defaultSeason']
+    elif (ROOT / 'config/seasons/s3-1.json').is_file():
+        registry['seasons'].append({'id':'s3-phase1', 'file':'config/seasons/s3-1.json'})
+    write_new_file(registry_path, registry, args.force)
 
 
 if __name__ == '__main__':

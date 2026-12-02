@@ -1,0 +1,532 @@
+{
+  "id": 20,
+  "name": "奇点扩张",
+  "max_loop_count": 99,
+  "team_limit": 0,
+  "buffs": {
+    "43": {
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredattack_UI.T_Iconpropertyredattack_UI",
+      "name": "通用强化",
+      "desc": "敌人受到伤害最终提升{0}，敌人受到共鸣技能伤害最终提升{1}。",
+      "param": [
+        "20%",
+        "20%"
+      ]
+    },
+    "46": {
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredhot_UI.T_Iconpropertyredhot_UI",
+      "name": "异常效应强化",
+      "desc": "角色附加异常效应时，使目标受到伤害最终提升{0}，持续30秒。敌人受到的聚爆效应伤害最终提升{1}。",
+      "param": [
+        "25%",
+        "80%"
+      ]
+    },
+    "45": {
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredphysics_UI.T_Iconpropertyredphysics_UI",
+      "name": "基础伤害强化",
+      "desc": "角色获得护盾时，伤害最终提升{0}，持续{1}秒；\n声骸技能伤害最终提升{2}；\n角色响应同奏时，造成伤害最终提升{3}，持续{4}秒。",
+      "param": [
+        "25%",
+        "2",
+        "65%",
+        "25%",
+        "30"
+      ]
+    },
+    "44": {
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredcrit_UI.T_Iconpropertyredcrit_UI",
+      "name": "谐度破坏强化",
+      "desc": "角色附加谐度·偏移状态时，全队伤害最终提升{0}，持续30秒。\n角色附加恒谐·偏移状态时，全队伤害最终提升{1}，自身伤害最终提升{2}，持续{3}秒。\n角色附加震谐·偏移或骇破·偏移时，伤害最终提升{4}，持续30秒。",
+      "param": [
+        "25%",
+        "20%",
+        "30%",
+        "30",
+        "30%"
+      ]
+    }
+  },
+  "score_level_rule": [
+    {
+      "key": 0,
+      "value": 0
+    },
+    {
+      "key": 1,
+      "value": 12000
+    },
+    {
+      "key": 2,
+      "value": 18000
+    },
+    {
+      "key": 3,
+      "value": 26000
+    },
+    {
+      "key": 4,
+      "value": 36000
+    },
+    {
+      "key": 5,
+      "value": 46000
+    },
+    {
+      "key": 6,
+      "value": 56000
+    },
+    {
+      "key": 7,
+      "value": 73000
+    }
+  ],
+  "monster_level": 100,
+  "waves": {
+    "195": {
+      "id": 195,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33030.T_Boss_33030",
+      "name": "无常凶鹭",
+      "desc": "",
+      "monster_id": 650000049,
+      "monster_info_id": 330000030,
+      "round": 1,
+      "wave": 1,
+      "monster_level": 100,
+      "damega_rate": 834,
+      "kill_score": 0,
+      "score_multiplier": 1,
+      "max_points": 4680,
+      "estimated_hp": 5611511,
+      "tag": {
+        "6": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF5.SP_RoleLabelF5",
+          "name": "湮灭抗性"
+        }
+      }
+    },
+    "196": {
+      "id": 196,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340210.T_Boss_340210",
+      "name": "海维夏",
+      "desc": "",
+      "monster_id": 674700014,
+      "monster_info_id": 340000210,
+      "round": 1,
+      "wave": 2,
+      "monster_level": 100,
+      "damega_rate": 834,
+      "kill_score": 0,
+      "score_multiplier": 1,
+      "max_points": 4680,
+      "estimated_hp": 5611511,
+      "tag": {
+        "5": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF6.SP_RoleLabelF6",
+          "name": "衍射抗性"
+        }
+      }
+    },
+    "197": {
+      "id": 197,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33005.T_Boss_33005",
+      "name": "飞廉之猩",
+      "desc": "",
+      "monster_id": 607750002,
+      "monster_info_id": 330000050,
+      "round": 1,
+      "wave": 3,
+      "monster_level": 100,
+      "damega_rate": 834,
+      "kill_score": 0,
+      "score_multiplier": 1,
+      "max_points": 4680,
+      "estimated_hp": 5611511,
+      "tag": {
+        "4": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF1.SP_RoleLabelF1",
+          "name": "气动抗性"
+        }
+      }
+    },
+    "198": {
+      "id": 198,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340330.T_Boss_340330",
+      "name": "天演溯心",
+      "desc": "",
+      "monster_id": 947000007,
+      "monster_info_id": 340000330,
+      "round": 1,
+      "wave": 4,
+      "monster_level": 100,
+      "damega_rate": 834,
+      "kill_score": 0,
+      "score_multiplier": 1,
+      "max_points": 4680,
+      "estimated_hp": 5611511,
+      "tag": {
+        "3": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF2.SP_RoleLabelF2",
+          "name": "导电抗性"
+        }
+      }
+    },
+    "199": {
+      "id": 199,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_35220.T_Boss_35220",
+      "name": "矩阵奇藏",
+      "desc": "",
+      "monster_id": 401800000,
+      "monster_info_id": null,
+      "round": 1,
+      "wave": 5,
+      "monster_level": 100,
+      "damega_rate": 918,
+      "kill_score": 1000,
+      "score_multiplier": 1,
+      "max_points": 6665,
+      "estimated_hp": 6171024,
+      "tag": {}
+    },
+    "200": {
+      "id": 200,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33030.T_Boss_33030",
+      "name": "无常凶鹭",
+      "desc": "",
+      "monster_id": 650000049,
+      "monster_info_id": 330000030,
+      "round": 2,
+      "wave": 6,
+      "monster_level": 110,
+      "damega_rate": 960,
+      "kill_score": 0,
+      "score_multiplier": 1.15,
+      "max_points": 9158,
+      "estimated_hp": 9539583,
+      "tag": {
+        "6": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF5.SP_RoleLabelF5",
+          "name": "湮灭抗性"
+        }
+      }
+    },
+    "201": {
+      "id": 201,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340210.T_Boss_340210",
+      "name": "海维夏",
+      "desc": "",
+      "monster_id": 674700014,
+      "monster_info_id": 340000210,
+      "round": 2,
+      "wave": 7,
+      "monster_level": 110,
+      "damega_rate": 960,
+      "kill_score": 0,
+      "score_multiplier": 1.15,
+      "max_points": 9158,
+      "estimated_hp": 9539583,
+      "tag": {
+        "5": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF6.SP_RoleLabelF6",
+          "name": "衍射抗性"
+        }
+      }
+    },
+    "202": {
+      "id": 202,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33005.T_Boss_33005",
+      "name": "飞廉之猩",
+      "desc": "",
+      "monster_id": 607750002,
+      "monster_info_id": 330000050,
+      "round": 2,
+      "wave": 8,
+      "monster_level": 110,
+      "damega_rate": 960,
+      "kill_score": 0,
+      "score_multiplier": 1.15,
+      "max_points": 9158,
+      "estimated_hp": 9539583,
+      "tag": {
+        "4": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF1.SP_RoleLabelF1",
+          "name": "气动抗性"
+        }
+      }
+    },
+    "203": {
+      "id": 203,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340330.T_Boss_340330",
+      "name": "天演溯心",
+      "desc": "",
+      "monster_id": 947000007,
+      "monster_info_id": 340000330,
+      "round": 2,
+      "wave": 9,
+      "monster_level": 110,
+      "damega_rate": 960,
+      "kill_score": 0,
+      "score_multiplier": 1.15,
+      "max_points": 9158,
+      "estimated_hp": 9539583,
+      "tag": {
+        "3": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF2.SP_RoleLabelF2",
+          "name": "导电抗性"
+        }
+      }
+    },
+    "204": {
+      "id": 204,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_35220.T_Boss_35220",
+      "name": "矩阵奇藏",
+      "desc": "",
+      "monster_id": 401800000,
+      "monster_info_id": null,
+      "round": 2,
+      "wave": 10,
+      "monster_level": 110,
+      "damega_rate": 1055,
+      "kill_score": 1000,
+      "score_multiplier": 1.15,
+      "max_points": 14456,
+      "estimated_hp": 12754502,
+      "tag": {}
+    },
+    "205": {
+      "id": 205,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33030.T_Boss_33030",
+      "name": "无常凶鹭",
+      "desc": "",
+      "monster_id": 650000049,
+      "monster_info_id": 330000030,
+      "round": 3,
+      "wave": 11,
+      "monster_level": 120,
+      "damega_rate": 1043,
+      "kill_score": 0,
+      "score_multiplier": 1.25,
+      "max_points": 20222,
+      "estimated_hp": 19388303,
+      "tag": {
+        "6": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF5.SP_RoleLabelF5",
+          "name": "湮灭抗性"
+        }
+      }
+    },
+    "206": {
+      "id": 206,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340210.T_Boss_340210",
+      "name": "海维夏",
+      "desc": "",
+      "monster_id": 674700014,
+      "monster_info_id": 340000210,
+      "round": 3,
+      "wave": 12,
+      "monster_level": 120,
+      "damega_rate": 1043,
+      "kill_score": 0,
+      "score_multiplier": 1.25,
+      "max_points": 20222,
+      "estimated_hp": 19388303,
+      "tag": {
+        "5": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF6.SP_RoleLabelF6",
+          "name": "衍射抗性"
+        }
+      }
+    },
+    "207": {
+      "id": 207,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33005.T_Boss_33005",
+      "name": "飞廉之猩",
+      "desc": "",
+      "monster_id": 607750002,
+      "monster_info_id": 330000050,
+      "round": 3,
+      "wave": 13,
+      "monster_level": 120,
+      "damega_rate": 1043,
+      "kill_score": 0,
+      "score_multiplier": 1.25,
+      "max_points": 20222,
+      "estimated_hp": 19388303,
+      "tag": {
+        "4": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF1.SP_RoleLabelF1",
+          "name": "气动抗性"
+        }
+      }
+    },
+    "208": {
+      "id": 208,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340330.T_Boss_340330",
+      "name": "天演溯心",
+      "desc": "",
+      "monster_id": 947000007,
+      "monster_info_id": 340000330,
+      "round": 3,
+      "wave": 14,
+      "monster_level": 120,
+      "damega_rate": 1043,
+      "kill_score": 0,
+      "score_multiplier": 1.25,
+      "max_points": 20222,
+      "estimated_hp": 19388303,
+      "tag": {
+        "3": {
+          "icon": "/Game/Aki/UI/UIResources/Common/Atlas/RoleLabel/SP_RoleLabelF2.SP_RoleLabelF2",
+          "name": "导电抗性"
+        }
+      }
+    },
+    "209": {
+      "id": 209,
+      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_35220.T_Boss_35220",
+      "name": "矩阵奇藏",
+      "desc": "",
+      "monster_id": 401800000,
+      "monster_info_id": null,
+      "round": 3,
+      "wave": 15,
+      "monster_level": 120,
+      "damega_rate": 1147,
+      "kill_score": 1000,
+      "score_multiplier": 1.25,
+      "max_points": 23239,
+      "estimated_hp": 19388840,
+      "tag": {}
+    }
+  },
+  "roles": {
+    "1107": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1606": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色湮灭伤害加成提升{1}，持续{2}秒。",
+        "param": [
+          "20%",
+          "20%",
+          "30"
+        ]
+      }
+    },
+    "1105": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色共鸣技能加成提升{1}，持续{2}秒。",
+        "param": [
+          "20%",
+          "30%",
+          "30"
+        ]
+      }
+    },
+    "1302": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色共鸣解放加成提升{1}，持续{2}秒。",
+        "param": [
+          "20%",
+          "30%",
+          "30"
+        ]
+      }
+    },
+    "1304": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1206": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1506": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色衍射伤害加成提升{1}，持续{2}秒。",
+        "param": [
+          "20%",
+          "20%",
+          "30"
+        ]
+      }
+    },
+    "1205": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1404": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1607": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1603": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1305": {
+      "6": {
+        "desc": "角色最终伤害提升{0}。",
+        "param": [
+          "25%"
+        ]
+      }
+    },
+    "1308": {
+      "6": {
+        "desc": "角色拥有额外疲劳值<color=Highlight>（限S3第1阶段）</color>。",
+        "param": []
+      }
+    }
+  },
+  "cycle": {
+    "id": 10,
+    "name": ""
+  },
+  "season": {},
+  "season_rewards": [],
+  "cycle_tasks": [],
+  "challenge_tasks": [],
+  "cycle_medals": [],
+  "season_medals": [],
+  "monsterProperties": {
+    "340000330": [
+      "附近角色响应同奏时，天演溯心获得一层【悖谬】，最多可叠加2层：",
+      "每层【悖谬】使得天演溯心受到的最终伤害提升15%，最多提升30%。",
+      "【悖谬】达到2层时，天演溯心全属性抗性为0。"
+    ]
+  },
+  "monsterPropertySource": "https://static.nanoka.cc/ww/4.0.0/zh/monster/340000330.json"
+}

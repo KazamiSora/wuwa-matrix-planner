@@ -34,7 +34,7 @@ function expectedLatest(index) {
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} differs from ${expected}`);
 
 test('registry supplies concrete identities and legacy tower-ID lookup without period mismatch', () => {
-  assert.equal(seasonDefinitions.length, 2);
+  assert.equal(seasonDefinitions.length, 3);
   assert.equal(getSeason().id, 's2-phase3');
   for (const [id, towerId, stage] of [['s2-phase3', 16, 3], ['s2-phase4', 18, 4]]) {
     const season = getSeason(id);
@@ -171,7 +171,7 @@ test('both seasons preserve 45 supplied same-position HP rows and mark only R10-
 });
 
 test('matrix resistances use the confirmed 20% base and 40% tagged attribute, with uniform chest resistance', () => {
-  const expected = { '燎照之骑': 2, '封庭械囿': 1, '无冠者': 6, '天傀劫煞': 4, '飞廉之猩': 4, '达妮娅': 2, '辛吉勒姆': 5, '矩阵奇藏': null };
+  const expected = { '燎照之骑': 2, '封庭械囿': 1, '无冠者': 6, '天傀劫煞': 4, '飞廉之猩': 4, '达妮娅': 2, '辛吉勒姆': 5, '无常凶鹭':6,'海维夏':5,'天演溯心':3,'矩阵奇藏': null };
   for (const season of seasonDefinitions) {
     for (const boss of season.bosses) {
       assert.equal(boss.resistances.status, 'confirmed');
@@ -191,7 +191,7 @@ test('boss special properties preserve all supplied triggers, percentages, limit
     '辛吉勒姆': ['辛吉勒姆受到伤害最终降低25%。', '声骸技能命中辛吉勒姆时，将为其附加一层【迷航】，最多叠加5层，同名声骸仅可触发一次。', '每层【迷航】使辛吉勒姆受到的最终伤害提升10%。', '【迷航】达到5层时，辛吉勒姆受到的最终伤害额外提升30%。'],
   };
   const seen = new Map();
-  for (const season of seasonDefinitions) {
+  for (const season of seasonDefinitions.filter(s=>s.season==='S2')) {
     for (const boss of season.bosses) {
       assert.deepEqual(boss.specialProperties, expected[boss.name] || []);
       if (seen.has(boss.name)) assert.deepEqual(boss.specialProperties, seen.get(boss.name));
@@ -219,7 +219,7 @@ function runChangedConfig(change) {
     const registry = readJson('config/seasons.json');
     const phase3 = readJson('config/seasons/s2-3.json'), phase4 = readJson('config/seasons/s2-4.json');
     change({ registry, phase3, phase4 });
-    for (const [filename, value] of [['config/seasons.json', registry], ['config/seasons/s2-3.json', phase3], ['config/seasons/s2-4.json', phase4]]) writeFileSync(path.join(temporaryRoot, filename), JSON.stringify(value));
+    for (const [filename, value] of [['config/seasons.json', registry], ['config/seasons/s2-3.json', phase3], ['config/seasons/s2-4.json', phase4], ['config/seasons/s3-1.json',readJson('config/seasons/s3-1.json')]]) writeFileSync(path.join(temporaryRoot, filename), JSON.stringify(value));
     const moduleUrl = pathToFileURL(path.join(temporaryRoot, 'season-config.js')).href;
     return spawnSync(process.execPath, ['--input-type=module', '-e', `const {buildSeasonScores}=await import(${JSON.stringify(moduleUrl)});console.log(JSON.stringify(buildSeasonScores('s2-phase4').records.slice(0,2)))`], { encoding: 'utf8' });
   } finally {
@@ -262,4 +262,29 @@ test('unsafe registry paths and invalid boss/wave values fail before use', () =>
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /赛季配置无效/);
   }
+});
+
+test('S3-1 maps the tower 20 source and projects the S2 rule through R30, flagging R16 onwards',()=>{
+  const s=getSeason('s3-phase1'),raw=readJson('data/matrix_content_20.json'),rows=buildSeasonScores(s.id).records;
+  const source=Object.values(raw.waves).sort((a,b)=>a.wave-b.wave);
+  assert.equal(getSeason({towerId:20}).id,s.id);
+  assert.equal(s.maxRound,30);assert.equal(rows.length,150);
+  assert.deepEqual(s.bosses.map(b=>b.name),['无常凶鹭','海维夏','飞廉之猩','天演溯心','矩阵奇藏']);
+  assert.deepEqual(s.stamina.bonusCharacterIds,['1308']);assert.equal(s.characters.length,13);
+  assert.equal(s.circuits.length,4);
+  for(const item of [...s.bosses,...s.characters,...s.circuits])assert.ok(existsSync(new URL('../'+item.icon_file,import.meta.url)));
+  assert.match(s.bosses[3].specialProperties.join(''),/悖谬.*15%.*30%.*全属性抗性为0/);
+  let sum=0;
+  rows.forEach((w,i)=>{
+    const chest=i%5===4;assert.equal(w.estimated,i>=75);assert.equal(w.kill_bonus,chest?1000:0);
+    if(i<15){
+      assert.equal(w.full_kill_points,source[i].max_points);assert.equal(w.max_hp,source[i].estimated_hp);
+      assert.equal(w.enemy_level,source[i].monster_level);assert.equal(w.points_per_damage,source[i].damega_rate/1e6);
+    }else{
+      const cents=1938895100n+96944755n*BigInt(i-14);
+      assert.equal(w.max_hp,Number(cents)/100);assert.equal(w.full_kill_points,Number(cents*(chest?1147n:1043n)/100000000n)+(chest?1000:0));
+    }
+    sum+=w.full_kill_points;assert.equal(w.cumulative_points_after,sum);
+  });
+  assert.equal(sum,12464796);
 });

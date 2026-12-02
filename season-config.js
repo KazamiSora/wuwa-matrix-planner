@@ -68,7 +68,7 @@ function validateSeason(season, registryId) {
     requireValue(wave.formula === null || nonempty(wave.formula), `${registryId} 的公式无效`);
     if (wave.pointsPerDamage !== undefined) requireValue(Number.isFinite(wave.pointsPerDamage) && wave.pointsPerDamage > 0, `${registryId} 的伤害计分系数必须为正数`);
     if (wave.maxHp !== undefined || wave.hpStatus !== undefined) {
-      requireValue(['source', 'inferred', 'provisional', 'unconfirmed'].includes(wave.hpStatus), `${registryId} 的总血量状态无效`);
+      requireValue(['source', 'inferred', 'provisional', 'unconfirmed', 'estimated', 'rule'].includes(wave.hpStatus), `${registryId} 的总血量状态无效`);
       requireValue(wave.hpStatus === 'unconfirmed' ? wave.maxHp === null : Number.isFinite(wave.maxHp) && wave.maxHp > 0, `${registryId} 的总血量必须为正数，待确认时填 null`);
     }
   });
@@ -130,6 +130,7 @@ export function seasonStaminaRules() {
 export const enemyDefenseForLevel=level=>792+8*level;
 
 // The unprefixed key remains the Lv.100 reference for existing audit tools.
+export const zeroResistances=Object.freeze([0,0,0,0,0,0]);
 export const damageProfileKey=(level,resistances)=>level===100?resistances:level+'|'+resistances;
 
 export function buildSeasonScores(seasonOrId = registry.defaultSeason) {
@@ -147,7 +148,7 @@ export function buildSeasonScores(seasonOrId = registry.defaultSeason) {
       full_kill_points: wave.fullPoints, kill_bonus: wave.killBonus,
       max_hp: wave.maxHp ?? null, hp_status: wave.hpStatus ?? 'unconfirmed',
       ...(wave.pointsPerDamage !== undefined ? { points_per_damage: wave.pointsPerDamage } : {}),
-      source_label: season.scoring.sourceLabel || '原表',
+      source_label: wave.sourceLabel || season.scoring.sourceLabel || '原表',
       ...(season.scoring.rounding ? { score_rounding: season.scoring.rounding } : {}),
       cumulative_points_before: before, cumulative_points_after: cumulative,
       estimated: wave.inferred,

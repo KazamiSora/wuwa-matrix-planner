@@ -1,6 +1,6 @@
 import {roundRange,inAxisRange,templateTimes,inspectProjectAxis,projectAxisRange,repositionExecutions,verifyEngineDamage} from './afyg-replay/site/execution-position.js';
 import {specialEchoCast} from './cingulum.js';
-import {enemyDefenseForLevel,damageProfileKey} from './season-config.js';
+import {enemyDefenseForLevel,damageProfileKey,zeroResistances} from './season-config.js';
 export {projectAxisRange};
 const elements = ['冷凝','热熔','导电','气动','衍射','湮灭'];
 
@@ -91,17 +91,26 @@ function appliesGlacio(character,name){
   if(character==='洛瑟菈')return /^(?:剪辑(?:·硬切)?|变奏技能)伤害$/.test(name);
   return character==='绯雪' && /^(?:普攻·常世身第三段|普攻·预求身第[三四五]段|空中攻击·预求身第[二三]段|重击·寒簇·常世身|重击·枯霜·预求身|预求我身·见心|变奏技能)伤害$/.test(name);
 }
-export function responseWindows(project,timeline,axis,pos,clock=axisClock(project,timeline,axis)){
-  const {secondsAt,duration}=clock;
+// One switch/response per actor and grid position, regardless of bound rows or hit count.
+export function unisonEvents(project,timeline,pos){
   const marks=new Map();
+  function mark(who,x){
+    if(!who || !Number.isFinite(x))return;
+    if(!marks.has(who))marks.set(who,new Set());
+    marks.get(who).add(x);
+  }
   for(const block of timeline.damageBlocks){
     for(const hit of block.skillHits??[]){
-      if(!/变奏/.test(hit.skillType)||!/同奏/.test(hit.hitName))continue;
-      const who=hit.character;
-      if(!marks.has(who))marks.set(who,new Set());
-      marks.get(who).add(pos.get(block.sourceId));
+      if(/变奏/.test(hit.skillType)&&/同奏/.test(hit.hitName))mark(hit.character,pos.get(block.sourceId));
     }
   }
+  for(const op of timeline.opBlocks??[]){
+    if(op.desc?.trim()==='响应同奏')mark(project.team[op.trackIndex]?.character,op.pos);
+  }
+  return marks;
+}
+export function responseWindows(project,timeline,axis,pos,clock=axisClock(project,timeline,axis),marks=unisonEvents(project,timeline,pos)){
+  const {secondsAt,duration}=clock;
   if(axis.playback){
     let elapsed=0;
     const segments=axis.playback.map(range=>{
@@ -175,7 +184,7 @@ export async function compileProjectPreset(project, roles, seasons){
     roundOrders.push(order);
     roundSeconds.push(duration);
   }
-  return {id:'afyg-project-v1',name:project.name||'椰果工程',roles,axisKind:kind,cycles:range.cycles,hits,roundOrders,roundSeconds,matrixBuffVersion:1,bossEventVersion:2,mistVersion:1,matrixLevelVersion:1};
+  return {id:'afyg-project-v1',name:project.name||'椰果工程',roles,axisKind:kind,cycles:range.cycles,hits,roundOrders,roundSeconds,matrixBuffVersion:1,bossEventVersion:2,paradoxVersion:1,mistVersion:1,matrixLevelVersion:1};
 }
 
 async function compileRotation(project, roles, seasons, allowEmpty=false, segment){
@@ -189,10 +198,17 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     const response=await fetch('/api/'+version+'/info/'+type+'/'+encodeURIComponent(name),{method:'HEAD'});
     if(!response.ok)throw Error('本地资料包缺少 '+name);
   }));
+  const pos=new Map([...timeline.opBlocks,...timeline.refLines].map(anchor=>[anchor.id,anchor.pos]));
+  const responses=unisonEvents(project,timeline,pos);
   const keys=new Map();
   for(const season of seasons)for(const boss of season.bosses){
     const values=elements.map((_,i)=>boss.resistances.values[i+1]);
     for(const level of season.enemyLevels)keys.set(damageProfileKey(level,values.join(',')),{values,level});
+  }
+  if(responses.size){
+    for(const level of seasons.find(s=>s.id==='s3-phase1')?.enemyLevels??[]){
+      keys.set(damageProfileKey(level,zeroResistances.join(',')),{values:zeroResistances,level});
+    }
   }
   const tables=new Map();
   const profiles=[...keys];
@@ -204,7 +220,7 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     for(const [key,table] of batch)tables.set(key,table);
   }
   const base=tables.values().next().value;
-  const pos=new Map([...timeline.opBlocks,...timeline.refLines].map(anchor=>[anchor.id,anchor.pos]));
+
   const {range,kind}=inspectProjectAxis(project,timeline);
   const axis=segment??range;
   const clock=axisClock(project,timeline,axis);
@@ -212,7 +228,7 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     const t=clock.secondsAt(pos);
     return t!==null && clock.begin!==null && t>=clock.begin?t-clock.begin:null;
   };
-  const responseAt=responseWindows(project,timeline,axis,pos,clock);
+  const responseAt=responseWindows(project,timeline,axis,pos,clock,responses);
   const hits=[];
   const opById=new Map(timeline.opBlocks.map(op=>[op.id,op]));
   const ops=[...timeline.opBlocks].sort((a,b)=>a.pos-b.pos);
@@ -285,6 +301,9 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
       if(raw && (types.includes('霜渐效应伤害')||types.includes('霜冻效应伤害')||/^(?:霜渐|霜冻)效应伤害$/.test(raw.hitName)))metadata.glacioDamage=true;
       if(coverage)metadata.unisonRounds=coverage;
       if(raw?.skillType==='声骸技能'||types.includes('声骸技能伤害'))metadata.echo=true;
+      if(types.includes('震谐伤害')||indirect?.name==='震谐')metadata.tremor=true;
+      if(types.includes('共鸣技能伤害'))metadata.skill=true;
+      if(indirect?.name==='聚爆效应'||types.includes('聚爆效应伤害'))metadata.fusionBurst=true;
       if(types.includes('普攻伤害'))metadata.basic=true;
       if(types.includes('共鸣解放伤害'))metadata.liberation=true;
       if(!Number.isFinite(entry.finalZone)||entry.finalZone<0)throw Error('伤害条目缺少终伤区数据，请刷新测试版后重新应用');
@@ -332,6 +351,15 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     hits.splice(i,0,{name:label,source:project.team[a.trackIndex]?.character??'',part:1,castOnly:true,statusApplication:true,
       ...(Number.isFinite(second)?{roundSecond:second}:{}),damage:{}});
   }
+  for(const [source,anchors] of responses)for(const x of anchors){
+    if(!inAxisRange(x,axis))continue;
+    let i=positions.findIndex(pos=>pos>=x);
+    if(i<0)i=positions.length;
+    const second=relativeSecond(x);
+    hits.splice(i,0,{name:'响应同奏',source,part:1,castOnly:true,unisonResponse:true,damage:{},
+      ...(Number.isFinite(second)?{roundSecond:second}:{})});
+    positions.splice(i,0,x);
+  }
   for(const [key,table] of tables){
     let expected=0;
     for(const row of table.values()){
@@ -343,5 +371,5 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     if(actual!==expected)throw Error('导入核对失败：计分区间的逐击伤害与椰果条目不一致');
   }
   if(!allowEmpty && !hits.some(h=>Object.values(h.damage).some(n=>n>0)))throw Error('工程没有可计分的循环伤害');
-  return {id:'afyg-project-v1',name:project.name||'椰果工程',roles,axisKind:kind,cycles:axis.cycles,hits,roundSeconds:Array(axis.cycles).fill(clock.duration),matrixBuffVersion:1,bossEventVersion:2,mistVersion:1,matrixLevelVersion:1};
+  return {id:'afyg-project-v1',name:project.name||'椰果工程',roles,axisKind:kind,cycles:axis.cycles,hits,roundSeconds:Array(axis.cycles).fill(clock.duration),matrixBuffVersion:1,bossEventVersion:2,paradoxVersion:1,mistVersion:1,matrixLevelVersion:1};
 }

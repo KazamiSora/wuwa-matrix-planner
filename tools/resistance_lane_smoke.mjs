@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import path from 'node:path';import os f
 const {chromium}=await import(pathToFileURL(path.join(os.homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')).href);
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1440,height:950}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(process.env.MATRIX_URL||'http://127.0.0.1:13735/');
- await p.locator('.team-bar').first().waitFor();await p.locator('#new-plan').click();assert.equal(await p.locator('#plan-season').inputValue(),'s2-phase4');await p.locator('#confirm-plan').click();
+ await p.locator('.team-bar').first().waitFor();await p.locator('#new-plan').click();assert.equal(await p.locator('#plan-season').inputValue(),'s3-phase1');await p.locator('#plan-season').selectOption('s2-phase4');await p.locator('#confirm-plan').click();
  const plan=await p.evaluate(()=>JSON.parse(localStorage.getItem('wuwa-matrix-demo-v1')));assert.equal(plan.matrixSeason,'s2-phase4');
  plan.maxRound=2;plan.teams=[{id:'wind',name:'双气动',characterIds:['1404','1405','1205'],score:2000,startScore:0,color:'#aaaaff'},{id:'fire',name:'火风',characterIds:['1203','1406','1103'],score:24000,startScore:2000,color:'#aaffaa'}];
  await p.locator('#import-file').setInputFiles({name:'resistance.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))});
