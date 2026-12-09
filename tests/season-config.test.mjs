@@ -124,8 +124,9 @@ test('each JSON controls its own stamina bonus and matrix enhancements', () => {
   const rules = seasonStaminaRules();
   assert.deepEqual(rules.seasons[0].bonusCharacterIds, ['1509']);
   assert.deepEqual(rules.seasons[1].bonusCharacterIds, ['1109']);
-  assert.equal(Object.keys(phase3.stamina.baseStamina).length, 7);
+  assert.equal(Object.keys(phase3.stamina.baseStamina).length, 8);
   assert.equal(phase3.stamina.baseStamina['1110'], 2);
+  for (const id of ['s2-phase3', 's2-phase4', 's3-phase1']) assert.equal(getSeason(id).stamina.baseStamina['1513'], 2);
   assert.deepEqual(phase3.stamina.baseStamina, phase4.stamina.baseStamina);
   assert.equal(phase3.circuits.length, 4); assert.equal(phase4.circuits.length, 4);
   assert.equal(phase3.characters.length, 13); assert.equal(phase4.characters.length, 13);
