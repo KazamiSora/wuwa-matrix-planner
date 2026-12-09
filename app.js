@@ -751,7 +751,9 @@ function openBossDetails(wave) {
   const notes = [];
   if (['inferred', 'provisional','estimated','rule'].includes(wave.hp_status) || wave.max_hp == null || wave.source_label === '同位次类比') notes.push(season.scoring.hpBasis || '本轮总血量尚未实测。');
   if (wave.provisional) notes.push(season.scoring.basis);
-  if (wave.points_per_damage != null) {
+  if (wave.score_rounding === 'sheet-then-round') {
+    notes.push('按已消耗的血量比例折算伤害分。' + (wave.kill_bonus ? '满分含击杀时获得的 1,000 分奖励。' : ''));
+  } else if (wave.points_per_damage != null) {
     const coefficient = wave.points_per_damage.toLocaleString('zh-CN', { maximumFractionDigits: 12 });
     notes.push(`计分：每 1 伤害 = ${coefficient} 分${wave.kill_bonus ? `，击杀额外 ${fmt(wave.kill_bonus)} 分` : ''}。`);
   }

@@ -15,7 +15,7 @@ const names = () => page.locator('.character-choice').evaluateAll(nodes => nodes
 try {
   await seedTestPlans(page);await page.goto(process.env.MATRIX_URL || 'http://127.0.0.1:4173');
   await page.locator('#quick-team').click();
-  for (const [query, expected] of [['jinxi', '今汐'], ['JX', '今汐'], ['jīn xī', '今汐'], ['shou an ren', '守岸人'], ['sar', '守岸人'], ['kelaita', '珂莱塔'], ['klt', '珂莱塔'], ['xiangliyao', '相里要'], ['xly', '相里要'], ['changli', '长离'], ['qiu yuan', '仇远'], ['luhesi', '陆·赫斯'], ['qianxiao', '千咲'], ['Shorekeeper', '守岸人'], ['今汐', '今汐']]) {
+  for (const [query, expected] of [['Anna', '安娜'], ['anna', '安娜'], ['Lucielle', '露希尔'], ['luxier', '露希尔'], ['lxe', '露希尔'], ['jinxi', '今汐'], ['JX', '今汐'], ['jīn xī', '今汐'], ['shou an ren', '守岸人'], ['sar', '守岸人'], ['kelaita', '珂莱塔'], ['klt', '珂莱塔'], ['xiangliyao', '相里要'], ['xly', '相里要'], ['changli', '长离'], ['qiu yuan', '仇远'], ['luhesi', '陆·赫斯'], ['qianxiao', '千咲'], ['Shorekeeper', '守岸人'], ['今汐', '今汐']]) {
     await page.locator('#character-search').fill(query);
     assert.ok((await names()).includes(expected), `${query} should find ${expected}`);
   }

@@ -26,7 +26,10 @@ try {
   }
   const xuanling = page.getByRole('button', { name: '禁用秧秧·玄翎', exact: true });
   assert.equal(await xuanling.getAttribute('aria-pressed'), 'true');
-  assert.match(await page.locator('#disabled-character-count').innerText(), /已禁用 1 \/ 54/);
+  for (const name of ['安娜','露希尔']) {
+    assert.equal(await page.getByRole('button', {name: '禁用'+name, exact: true}).count(), 1);
+  }
+  assert.equal(await page.locator('#disabled-character-count').innerText(), '已禁用 1 / 56 位角色');
   assert.equal(await page.locator('#disabled-removal-preview').innerText(), '');
   await page.locator('#save-disabled-characters').click();
   assert.deepEqual(await library(), before, 'protected legacy preferences must not delete teams');

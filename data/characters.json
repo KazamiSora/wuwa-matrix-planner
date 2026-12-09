@@ -304,6 +304,22 @@
       "height": 256
     },
     {
+      "id": "1213",
+      "name": "安娜",
+      "name_en": "Anna",
+      "icon_source_path": "/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_78_UI.T_IconRoleHead256_78_UI",
+      "icon_url": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_78_UI.webp",
+      "icon_file": "assets/characters/T_IconRoleHead256_78_UI.webp",
+      "rank": 5,
+      "element": 2,
+      "weapon": 5,
+      "sha256": "313a3f375dcaa0c091790848ec5466484e17e5a3f581c5e05a712c6490a623b9",
+      "bytes": 36410,
+      "width": 256,
+      "height": 256,
+      "source_version": "4.0.0"
+    },
+    {
       "id": "1301",
       "name": "卡卡罗",
       "name_en": "Calcharo",
@@ -843,6 +859,22 @@
       "width": 256,
       "height": 256,
       "source_note": "Nanoka 角色图鉴的游戏头像"
+    },
+    {
+      "id": "1513",
+      "name": "露希尔",
+      "name_en": "Lucielle",
+      "icon_source_path": "/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_79_UI.T_IconRoleHead256_79_UI",
+      "icon_url": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_79_UI.webp",
+      "icon_file": "assets/characters/T_IconRoleHead256_79_UI.webp",
+      "rank": 5,
+      "element": 5,
+      "weapon": 3,
+      "sha256": "5e5af20fdf7fc6a889f53ea4f3e24aa18d2ec9b7aa1399ae9b3873bed8e8d516",
+      "bytes": 39136,
+      "width": 256,
+      "height": 256,
+      "source_version": "4.0.0"
     },
     {
       "id": "1601",

@@ -325,6 +325,13 @@ function recordStack(hit,stage,rule,round,roster,mode){
   }
 }
 
+// S3 full scores are authoritative. Use the same damage-only scale in both directions.
+function partialDamageRate(wave) {
+  return wave.score_rounding === 'sheet-then-round'
+    ? wave.damage_points_at_full_hp / wave.max_hp
+    : wave.points_per_damage;
+}
+
 // A cycle is ordered by the project's operation/reference positions. Each row
 // below is one independent hit, including repeats inside a single action.
 export function simulatePreset(preset, season, waves, start, damageFactor, forgetMode='auto', circuit=null) {
@@ -337,7 +344,7 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
     return { reason: '起点位于宝箱击杀奖励区，请调整前队分数' };
   const keys = season.bosses.map(boss => [1,2,3,4,5,6].map(id => boss.resistances.values[id]).join(','));
   // Invert partial scores using the same per-damage coefficient used below.
-  let hp = opening.max_hp - offset / opening.points_per_damage;
+  let hp = opening.max_hp - offset / partialDamageRate(opening);
   let end = start, applied = 0, lost = 0, bonuses = 0, kills = 0, count = 0;
   const stages = [];
   const roster=new Set((preset.roles??[]).map(id=>roleNames.get(id)));
@@ -405,7 +412,9 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
         index++;
         hp = waves[index]?.max_hp ?? 0;
       } else {
-        end = Math.max(before, wave.cumulative_points_before + Math.floor((wave.max_hp - hp) * wave.points_per_damage + 1e-8));
+        let earned = Math.floor((wave.max_hp - hp) * partialDamageRate(wave) + 1e-8);
+        if (wave.score_rounding === 'sheet-then-round') earned = Math.min(earned, wave.damage_points_at_full_hp - 1);
+        end = Math.max(before, wave.cumulative_points_before + earned);
       }
       stage.score += end-before;
     }

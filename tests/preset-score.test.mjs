@@ -12,7 +12,25 @@ test('full-axis startup and repeated cycle duration labels accumulate to the 120
  assert.deepEqual([...fullAxisTimes(authored,refs).values()],[0,30,56,81,106,120]);
 });
 
-import {getSeason,buildSeasonScores,enemyDefenseForLevel} from '../season-config.js';
+import {getSeason,buildSeasonScores,enemyDefenseForLevel,damageProfileKey} from '../season-config.js';
+
+test('S3 partial scores invert the F-column damage share and credit the chest bonus only at death',()=>{
+  const s=getSeason('s3-phase1'), rows=buildSeasonScores(s.id).records;
+  for(const i of [0,4,45,49]){
+    const w=rows[i], hp=w.max_hp, cap=w.full_kill_points-w.kill_bonus;
+    const values=s.bosses[w.boss_position-1].resistances.values;
+    const key=damageProfileKey(w.enemy_level,[1,2,3,4,5,6].map(k=>values[k]).join(','));
+    const run=(amount,offset=0)=>simulatePreset({cycles:1,matrixLevelVersion:1,
+      hits:[{source:'测试',name:'命中',part:1,damage:{[key]:amount}}]},s,[w],w.cumulative_points_before+offset);
+    const half=run(hp/2), last=run(hp-1), kill=run(hp);
+    assert.equal(half.score,Math.floor(cap/2));
+    assert.equal(last.score,cap-1);
+    assert.equal(last.bonuses,0);
+    assert.equal(kill.score,w.full_kill_points);
+    assert.equal(kill.bonuses,w.kill_bonus);
+    assert.equal(run(hp/2,Math.floor(cap/2)).end,w.cumulative_points_before+2*Math.floor(cap/2)+(cap%2?0:w.kill_bonus));
+  }
+});
 
 test('a 120-second timing takes precedence over inner loop markers and includes the final position',()=>{
  const timeline={refLines:[{id:'start',name:'+0s',pos:50},{id:'loop',time:'+25s 循环轴',pos:100},{id:'right',time:'结束',pos:700}]};

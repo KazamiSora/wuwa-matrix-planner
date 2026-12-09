@@ -12,14 +12,14 @@ try{
  await page.locator('#max-round').selectOption('30');await page.locator('#fit-bloodline').click();
  const boss=page.locator('.boss-segment');assert.equal(await boss.count(),150);
  assert.equal(await page.locator('.boss-name').filter({hasText:'推算'}).count(),135);
- for (const [i,hp,points] of [[0,7296274.7,6085],[4,8025902.3,8367],[5,12403968.2,11907],[10,25205636.3,26289],[15,26465918.115,27603],[20,32767327.19,34176]]){
+ for (const [i,hp,points] of [[0,7296274,6080],[4,8025902,8357],[5,11449980,10973],[10,23266827,24236],[15,24430168,25481],[20,30246875,31547],[44,58167068,67718],[45,59330409,61882],[149,180317909,207825]]){
   await boss.nth(i).focus();await page.keyboard.press('Enter');
   assert.equal(Number((await page.locator('#boss-total-hp').innerText()).replaceAll(',','')),hp);
   assert.equal(Number((await page.locator('#boss-total-points').innerText()).replace(/[^\d]/g,'')),points);
   assert.equal((await page.locator('#boss-total-hp-label').innerText()).includes('推算'),i>=15);
   await page.keyboard.press('Escape');
  }
- for(const [i,score] of [[4,32707],[9,98829],[14,233895]]){
+ for(const [i,score] of [[4,32677],[9,93706],[14,218310]]){
   await page.locator('#target-score').fill(String(score));await page.locator('#locate-score').click();
   assert.equal((await cfg()).scoreMarker,score);
  }

@@ -4,9 +4,9 @@
   "monster_portraits_enabled": false,
   "counts": {
     "characters": {
-      "records": 65,
-      "unique_files": 59,
-      "downloaded_unique_files": 59,
+      "records": 67,
+      "unique_files": 61,
+      "downloaded_unique_files": 61,
       "missing_unique_files": 0
     },
     "bosses": {
@@ -32,8 +32,8 @@
       "boss_count": 5
     }
   },
-  "downloaded_unique_files": 67,
-  "total_bytes": 2479864,
+  "downloaded_unique_files": 69,
+  "total_bytes": 2555410,
   "failures": [],
   "fallbacks": [
     {
@@ -49,5 +49,5 @@
       "used_url": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34028_UI.webp"
     }
   ],
-  "local_integrity_checks_passed": 67
+  "local_integrity_checks_passed": 69
 }

@@ -56,7 +56,7 @@ function validateSeason(season, registryId) {
   }
   const scoring = season.scoring;
   requireValue(scoring && ['source-and-inferred', 'provisional'].includes(scoring.status) && nonempty(scoring.basis) && nonempty(scoring.basedOnSeason), `${registryId} 的计分来源无效`);
-  if (scoring.rounding !== undefined) requireValue(scoring.rounding === 'floor-per-boss', `${registryId} 的计分取整规则无效`);
+  if (scoring.rounding !== undefined) requireValue(['floor-per-boss', 'sheet-then-round'].includes(scoring.rounding), `${registryId} 的计分取整规则无效`);
   requireValue(Array.isArray(scoring.waves) && scoring.waves.length === season.maxRound * season.bosses.length, `${registryId} 的波次数与轮次不一致`);
   scoring.waves.forEach((wave, index) => {
     const round = Math.floor(index / season.bosses.length) + 1;
