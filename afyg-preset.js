@@ -338,6 +338,23 @@ async function compileRotation(project, roles, seasons, allowEmpty=false, segmen
     hits.splice(index,0,{name:cast,source:project.team[op.trackIndex]?.character??'',part:1,castOnly:true,specialEcho:cast,
       ...(mode?{forgetMode:mode}:{}),damage:{}});
   }
+  // A healing mark belongs to the receiving character's track. A shift
+  // belongs to the current target. Both take effect at the marked position.
+  for (const op of ops) {
+    const label=(op.desc??'').trim();
+    const shift=/^(?:附加|施加)?[【「]?恒谐[·・]?偏移[】」]?$/.test(label);
+    const healed=/^(?:受到治疗|受治疗|被治疗)$/.test(label);
+    if ((!shift && !healed) || !inAxisRange(op.pos,axis)) continue;
+    const source=project.team[op.trackIndex]?.character;
+    if (!source) continue;
+    const offset=positions.findIndex(pos=>pos>=op.pos);
+    const index=offset<0?hits.length:offset;
+    const second=relativeSecond(op.pos);
+    positions.splice(index,0,op.pos);
+    hits.splice(index,0,{name:label,source,part:1,castOnly:true,damage:{},
+      ...(shift?{heronShift:true}:{receivedHealing:true}),
+      ...(Number.isFinite(second)?{roundSecond:second}:{})});
+  }
   // Damage ticks need not be applications. An explicit action/reference can
   // describe an application even when the project binds no damage to it.
   for(const a of [...ops,...timeline.refLines]){

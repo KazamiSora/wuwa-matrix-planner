@@ -265,7 +265,7 @@ test('unsafe registry paths and invalid boss/wave values fail before use', () =>
   }
 });
 
-test('S3-1 uses the corrected E-column HP at tower 20 and projects each slot linearly from R4 through R30',()=>{
+test('S3-1 reads v3 C/E through R10 and extends per-boss rounding through R30',()=>{
   const s=getSeason('s3-phase1'),raw=readJson('data/matrix_content_20.json'),rows=buildSeasonScores(s.id).records;
   const source=Object.values(raw.waves).sort((a,b)=>a.wave-b.wave);
   assert.equal(getSeason({towerId:20}).id,s.id);
@@ -283,20 +283,20 @@ test('S3-1 uses the corrected E-column HP at tower 20 and projects each slot lin
     assert.equal(w.estimated,i>=15);assert.equal(w.kill_bonus,chest?1000:0);
     const hp=i<15 ? openingHp[round][Number(chest)] : (23266827n*BigInt(20+i-14)+10n)/20n;
     assert.equal(w.max_hp,Number(hp));
-    assert.equal(w.source_cell,i<45?`F${i+2}`:null);
+    assert.equal(w.source_cell,i<50?`E${i+2}`:null);
     assert.equal(w.hp_status,i<15?'source':'inferred');
-    const rate=[[834,918],[960,1055],[1043,1147]][Math.min(round,2)][Number(chest)];
-    assert.equal(w.points_per_damage,rate/1e6);
+    const rate=[20,23,25][Math.min(round,2)]*(chest?11:10);
+    assert.equal(w.points_per_damage,rate/240000);
     if(i<15){assert.equal(w.enemy_level,source[i].monster_level);assert.equal(w.name,source[i].name);}
     assert.equal(w.score_rounding,'sheet-then-round');
-    const points=i<15 ? [[6080,8357],[10973,17137],[24236,27660]][round][Number(chest)]
-      : Number((hp*BigInt(rate)+500000n)/1000000n)+(chest?1000:0);
+    const points=Number((hp*BigInt(rate)+120000n)/240000n)+(chest?1000:0);
     assert.equal(w.full_kill_points,points);assert.equal(w.cumulative_points_before,sum);
     sum+=points;assert.equal(w.cumulative_points_after,sum);
   });
   assert.deepEqual([4,9,14].map(i=>rows[i].cumulative_points_after),[32677,93706,218310]);
   assert.equal(rows[15].max_hp,24430168);assert.equal(rows[20].max_hp,30246875);
-  assert.equal(rows[44].cumulative_points_after,1543767);
-  assert.equal(rows[45].full_kill_points,61882);
-  assert.equal(sum,14954086);
+  assert.equal(rows[44].cumulative_points_after,1542159);
+  assert.equal(rows[49].cumulative_points_after,1870955);
+  assert.equal(rows[50].full_kill_points,67862);
+  assert.equal(sum,14936132);
 });

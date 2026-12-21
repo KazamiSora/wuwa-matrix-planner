@@ -1,12 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { buildSeasonScores } from '../season-config.js';
+import { defeatedWaveCount } from '../score-axis.js';
 import { visibleWaves, bossScoreAtRemainingHp, locateScore, packTeams, layoutTeamPreviews, PENDING_TEAM_SCORE, createTeamDeletionHistory, deleteTeamWithHistory, undoTeamDeletion, redoTeamDeletion, reorderTeams, nearestTeamSlot, characterIdentity, validateConfig, staminaLimits, MIN_ZOOM, defaultTeamName, splitQuickTeams, axisTickStep } from '../score-axis.js';
 const scores = JSON.parse(readFileSync(new URL('../data/scores.json', import.meta.url))).records;
 const example = JSON.parse(readFileSync(new URL('../tests/fixtures/demo.json', import.meta.url)));
 const characters = new Set(JSON.parse(readFileSync(new URL('../data/characters.json', import.meta.url))).entries.filter(item => !item.download_failed).map(item => item.id));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 const stamina = JSON.parse(readFileSync(new URL('../config/stamina.json', import.meta.url)));
+
+test('S3-1 counts completed waves only, including every chest award and round boundary', () => {
+  const records = buildSeasonScores('s3-phase1').records;
+  assert.equal(defeatedWaveCount(0, records), 0);
+  for (const [i,wave] of records.entries()) {
+    const end = wave.cumulative_points_after;
+    assert.equal(defeatedWaveCount(wave.cumulative_points_before + wave.damage_points_at_full_hp / 2, records), i);
+    assert.equal(defeatedWaveCount(end - 1, records), i);
+    assert.equal(defeatedWaveCount(end - 0.01, records), i);
+    if (wave.kill_bonus) {
+      assert.equal(defeatedWaveCount(end - wave.kill_bonus, records), i);
+      assert.equal(defeatedWaveCount(end - wave.kill_bonus / 2, records), i);
+    }
+    assert.equal(defeatedWaveCount(end, records), i + 1);
+  }
+});
 
 test('unscored teams receive contiguous 5000-point previews without changing saved scores or offsets', () => {
   const teams = packTeams([

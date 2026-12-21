@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Update helper compilation failed.' }
 foreach ($name in @('portable-update.js','portable-update.mjs','portable-cleanup.mjs','portable-version.js')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot $name) -Destination $releaseRoot -Force
 }
-foreach ($name in @('index.html','app.js','calculation-overlay.js','calculation-overlay.css','afyg-batch.js','afyg-preset.js','cingulum.js','roster-recognition.js','styles.css','score-axis.js','plan-backup.js','plan-library.js','season-config.js','server.mjs','package.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','CHANGELOG.md')) {
+foreach ($name in @('index.html','app.js','calculation-overlay.js','calculation-overlay.css','afyg-batch.js','afyg-preset.js','cingulum.js','roster-recognition.js','report-scan.js','styles.css','score-axis.js','plan-backup.js','plan-library.js','season-config.js','server.mjs','package.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','CHANGELOG.md')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot $name) -Destination (Join-Path $releaseRoot $name) -Force
 }
 foreach ($name in @('assets','config')) {

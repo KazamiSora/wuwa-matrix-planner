@@ -10,7 +10,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
 const errors = []; page.on('pageerror', error => errors.push(error.message));
 const config = () => page.evaluate(() => { const library = JSON.parse(localStorage.getItem('wuwa-matrix-plan-library-v1')); return library.plans.find(plan => plan.id === library.activePlanId).config; });
 const names = () => page.locator('.character-choice').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
-const prefix = '守岸人|莫宁|穗穗|莉莉|维里奈|卜灵|白芷|露希尔|安娜|心|锁暝|清宵|达妮娅|陆·赫斯|秧秧·玄翎|千咲|露西|丽贝卡|绯雪|洛瑟菈|西格莉卡|仇远|爱弥斯|琳奈|嘉贝莉娜|露帕|景燃|长离|布兰特|安可|奥古斯塔|尤诺|鉴心|弗洛洛|坎特蕾拉|洛可可|椿|卡提希娅|夏空|赞妮|菲比|珂莱塔|折枝|相里要|吟霖|卡卡罗|今汐|渊武'.split('|');
+const prefix = '守岸人|莫宁|穗穗|莉莉|露希尔|维里奈|卜灵|白芷|安娜|心|锁暝|清宵|达妮娅|陆·赫斯|秧秧·玄翎|千咲|露西|丽贝卡|绯雪|洛瑟菈|西格莉卡|仇远|爱弥斯|琳奈|嘉贝莉娜|露帕|景燃|长离|布兰特|安可|奥古斯塔|尤诺|鉴心|弗洛洛|坎特蕾拉|洛可可|椿|卡提希娅|夏空|赞妮|菲比|珂莱塔|折枝|相里要|吟霖|卡卡罗|今汐|渊武'.split('|');
 async function moveFirst() {
   const node = page.locator('.team-card').first(); await node.scrollIntoViewIfNeeded();
   const box = await node.boundingBox();
@@ -21,11 +21,20 @@ async function moveFirst() {
 try {
   await mkdir('outputs', { recursive: true });
   await seedTestPlans(page);await page.goto(process.env.MATRIX_URL || 'http://127.0.0.1:4173');
+  await page.locator('#open-roster-scan').click();
+  await page.locator('#scan-add').click();
+  const correction = page.getByRole('combobox', {name:'校正角色'});
+  assert.equal(await correction.locator('option[value="1512"] + option').getAttribute('value'), '1513');
+  await page.locator('#close-roster-scan').click();
   await page.locator('#quick-team').click();
   const ordered = await names();
   assert.deepEqual(ordered.slice(0, prefix.length), prefix);
   assert.deepEqual(ordered.slice(-4), ['漂泊者·气动', '漂泊者·衍射', '漂泊者·导电', '漂泊者·湮灭']);
   assert.equal(new Set(ordered).size, ordered.length);
+  if (await page.locator('#pair-presets').getAttribute('open') === null) await page.locator('#pair-presets summary').click();
+  await page.locator('#new-pair').click();
+  assert.deepEqual(await page.locator('#pair-grid button').evaluateAll(nodes => nodes.map(n=>n.getAttribute('aria-label'))), ordered);
+  await page.locator('#close-pair').click();
   await page.locator('#character-dialog').screenshot({ path: 'outputs/fixed-picker-order.png' });
   await page.locator('#character-search').fill('jinxi'); assert.deepEqual(await names(), ['今汐']);
   await page.locator('#character-search').fill('');
@@ -37,6 +46,7 @@ try {
   assert.deepEqual(await names(), ordered);
   await page.keyboard.press('Escape');
   await page.locator('#manage-disabled-characters').click();
+  assert.equal(await page.locator('#disabled-character-grid button[aria-label="禁用莉莉"] + button').getAttribute('aria-label'), '禁用露希尔');
   await page.getByRole('button', { name: '禁用莉莉', exact: true }).click();
   await page.locator('#save-disabled-characters').click();
   await page.locator('#add-team').click();

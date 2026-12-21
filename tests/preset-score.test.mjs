@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {simulatePreset,circuitDamageRules,matrixFinalFactor} from '../score-axis.js';
+import {simulatePreset,circuitDamageRules,matrixFinalFactor,computingSupport,validateSupport} from '../score-axis.js';
 import {projectAxisRange,fullAxisTimes,unisonEvents} from '../afyg-preset.js';
 
 test('full-axis startup and repeated cycle duration labels accumulate to the 120s end',()=>{
@@ -14,9 +14,43 @@ test('full-axis startup and repeated cycle duration labels accumulate to the 120
 
 import {getSeason,buildSeasonScores,enemyDefenseForLevel,damageProfileKey} from '../season-config.js';
 
-test('S3 partial scores invert the F-column damage share and credit the chest bonus only at death',()=>{
+test('support reserves three unused five-stars including all stamina and respects the stage cap',()=>{
+  const a={characterIds:['1311','1312','1505'],supportIds:['1512','1108','1110']};
+  const b={characterIds:['1203'],supportIds:['1213','1513','1109']};
+  const check=(...teams)=>validateSupport(teams,'s3-phase1');
+  check(a,b);
+  assert.throws(()=>check(a,b,{characterIds:[],supportIds:['1404','1405','1407']}),/最多/);
+  assert.throws(()=>check(a,{characterIds:['1512']}),/已上阵/);
+  assert.throws(()=>check(a,{...b,supportIds:['1512','1513','1109']}),/已上阵/);
+  for (const ids of [['1512','1512','1108'],['1512','1103','1108'],['1512','1108'],['1505','1512','1108'],['1406','1501','1512']])
+    assert.throws(()=>check({...a,supportIds:ids}));
+  assert.throws(()=>validateSupport([a],'s3-phase1',['1110']));
+  assert.throws(()=>validateSupport([a],'s2-phase4'));
+  check({...a,supportIds:['1404','1405','1407']},{characterIds:['1512']});
+});
+
+test('Heron shift follows the target and healing the actor, with independent expiry in the final zone',()=>{
+  const s=getSeason('s3-phase1'), target=s.bosses[0];
+  const key=[1,2,3,4,5,6].map(i=>target.resistances.values[i]).join(',');
+  const hit=(time,source='安娜',mark)=>({name:'测试',part:1,source,roundSecond:time,finalZone:1.2,
+    damage:{[key]:120},...(mark?{castOnly:true,[mark]:true}:{})});
+  const shift=t=>hit(t,'安娜','heronShift'),heal=t=>hit(t,'安娜','receivedHealing');
+  const run=(hits,targets=[wave(1,0,100000)])=>simulatePreset(
+    {hits,cycles:1,roundSeconds:[60],bossEventVersion:2},s,targets,0,
+    (h,b,r)=>matrixFinalFactor(h,b,r,computingSupport));
+  const result=run([shift(0),heal(0),hit(0),hit(1,'心'),hit(5),hit(30)]);
+  nearDamage(result.applied,200+190+190+160);
+  assert.equal(result.stages[0].shiftHits,3);
+  assert.equal(result.stages[0].healedHits,1);
+  nearDamage(run([shift(0),shift(29),heal(30),heal(34),hit(36)]).applied,200);
+  nearDamage(run([shift(0),heal(0),hit(0),hit(1)],[wave(1,0,80),wave(1,40,1000)]).applied,80+170);
+  nearDamage(run([hit(0)]).applied,160);
+  function nearDamage(actual,expected){assert.ok(Math.abs(actual-expected)<1e-6,actual+' vs '+expected);}
+});
+
+test('S3 partial scores invert the per-boss damage share and credit the chest bonus only at death',()=>{
   const s=getSeason('s3-phase1'), rows=buildSeasonScores(s.id).records;
-  for(const i of [0,4,45,49]){
+  for(const i of [0,4,15,19,45,49,50,54,149]){
     const w=rows[i], hp=w.max_hp, cap=w.full_kill_points-w.kill_bonus;
     const values=s.bosses[w.boss_position-1].resistances.values;
     const key=damageProfileKey(w.enemy_level,[1,2,3,4,5,6].map(k=>values[k]).join(','));

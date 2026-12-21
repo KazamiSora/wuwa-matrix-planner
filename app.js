@@ -1,11 +1,12 @@
 import {MAX_BACKUP_BYTES,readPlannerJSON,checkBackupTree,sameJSON} from './plan-backup.js';
 import {axisLabels,confirmImportAxis,libraryEntry} from './afyg-replay/site/execution-position.js';
 import {setupRosterScan} from './roster-recognition.js';
+import {setupReportScan} from './report-scan.js';
 import { compileProjectPreset } from './afyg-preset.js';
 import {batchEntries,setupBatchProjects} from './afyg-batch.js';
 import { visibleWaves, locateScore, packTeams, reorderTeams, nearestTeamSlot, characterIdentity, validateConfig, staminaLimits, staminaConflicts, defaultTeamName, splitQuickTeams, axisTickStep, matrixInfo, bossScoreAtRemainingHp, layoutTeamPreviews, PENDING_TEAM_SCORE, createTeamDeletionHistory, deleteTeamWithHistory, undoTeamDeletion, redoTeamDeletion, MIN_ZOOM, MAX_ZOOM } from './score-axis.js';
 import { normalizePlanLibrary, createPlanLibrary, addPlan, copyPlan, renamePlan, updatePlan, activatePlan, deletePlan } from './plan-library.js';
-import { parseScoreInput } from './score-axis.js';
+import { computingSupport, defeatedWaveCount, parseScoreInput, validateSupport } from './score-axis.js';
 import { simulatePreset, circuitDamageRules, matrixFinalFactor } from './score-axis.js';
 import simulationNotes from './config/simulation_notes.json' with {type:'json'};
 import defaultPairs from './config/default_pairs.json' with {type:'json'};
@@ -135,7 +136,8 @@ function updatePresetScores(plan) {
     if(preset) {
       if(!matchesPreset(team,preset)){delete team.projectPreset;delete team.presetId;team.score=0;team.needsScore=true;}
       else {
-        const circuit=selectedCircuit(team,season), rules=circuitDamageRules(circuit?.id);
+        const circuit=selectedCircuit(team,season);
+        const rules=team.supportIds && season.id==='s3-phase1' ? computingSupport : circuitDamageRules(circuit?.id);
         const factor=preset.matrixBuffVersion===1?(hit,boss,round,active)=>matrixFinalFactor(hit,boss,round,rules,active):undefined;
         let report=waiting?{reason:'请先填写前序队伍的分数'}:simulatePreset(preset,season,records,start,factor,team.forgetMode??'auto',rules);
         if(report.end+manualLeft>records.at(-1).cumulative_points_after+1e-7)report={reason:'预设与后续队伍总分超出 R'+season.maxRound};
@@ -795,7 +797,12 @@ async function copyPlanConfig() {
 
 function characterUsage(excludeTeamId) {
   const used = new Map();
+  const limits=staminaLimits(staminaRules,state.staminaSeason,identityById);
   for (const team of state.teams) {
+    for (const id of team.supportIds??[]) {
+      const identity=identityById.get(id);
+      used.set(identity,Array(limits.get(identity)).fill(team.name+'·算力支援'));
+    }
     if (team.id === excludeTeamId) continue;
     for (const id of team.characterIds) {
       const identity = identityById.get(id);
@@ -1032,6 +1039,92 @@ function changeCarry(which,id){
 $('main-carry').onchange=e=>changeCarry('main',e.target.value);
 $('sub-carry').onchange=e=>changeCarry('sub',e.target.value);
 $('default-carries').onclick=()=>{const team=current();if(team){delete team.resistanceRoles;persist();renderEditor();renderTimeline();}};
+function renderTeamSupport(team) {
+  const available=getSeason(state).id==='s3-phase1' && Boolean(team);
+  $('team-support').hidden=!available;
+  if(!available)return;
+  const ids=team.supportIds??[];
+  const used=state.teams.filter(t=>t.supportIds).length;
+  const full=!ids.length && used>=computingSupport.uses;
+  $('edit-support').disabled=full;
+  $('edit-support').textContent=ids.length?'编辑炼丹 · 终伤 +40%':'炼丹 · 算力支援';
+  $('support-members').replaceChildren(...ids.map(id=>portrait(id)));
+  const names=ids.map(id=>characterMap.get(id).name).join('、');
+  $('support-status').textContent='本阶段已使用 '+used+'/'+computingSupport.uses+' 次'+
+    (ids.length?' · '+names+' 已占用全部体力。'+(teamPreset(team)?'已计入推演。':'手填分数按原值使用。'):full?' · 次数已用完':'');
+}
+
+let supportDraft=null;
+function drawSupportPicker() {
+  const {teamId,ids}=supportDraft;
+  const busy=new Set(state.teams.flatMap(team=>[
+    ...team.characterIds,...(team.id===teamId?[]:team.supportIds??[])
+  ]).map(id=>identityById.get(id)));
+  const grid=$('support-grid');
+  grid.replaceChildren();
+  for (const c of orderedPickerCharacters) {
+    if(c.rank!==5 || disabledCharacters.has(c.id))continue;
+    const selected=ids.includes(c.id);
+    const inUse=busy.has(identityById.get(c.id));
+    const button=element('button','pair-choice');
+    button.type='button';
+    button.setAttribute('aria-label',c.name);
+    button.setAttribute('aria-pressed',String(selected));
+    button.disabled=inUse || (!selected && ids.length>=computingSupport.members);
+    button.title=inUse?'已上阵或已用于支援':c.name;
+    button.append(portrait(c.id,''),element('span','',c.name));
+    button.onclick=()=>{
+      if(selected)ids.splice(ids.indexOf(c.id),1);
+      else ids.push(c.id);
+      $('support-confirmed').checked=false;
+      drawSupportPicker();
+    };
+    grid.append(button);
+  }
+  $('support-feedback').textContent='已选 '+ids.length+'/3　'+ids.map(id=>characterMap.get(id).name).join('、');
+  $('support-confirmed').disabled=ids.length!==computingSupport.members;
+  $('save-support').disabled=$('support-confirmed').disabled || !$('support-confirmed').checked;
+}
+$('edit-support').onclick=()=>{
+  const team=current();
+  if(!team || getSeason(state).id!=='s3-phase1')return;
+  supportDraft={teamId:team.id,ids:[...(team.supportIds??[])],epoch:planEpoch,revision:lastLibraryText};
+  $('support-target').textContent='支援「'+team.name+'」 · 每阶段最多 2 次';
+  $('remove-support').hidden=!team.supportIds;
+  $('support-confirmed').checked=false;
+  drawSupportPicker();
+  $('support-dialog').showModal();
+};
+$('support-confirmed').onchange=()=>{$('save-support').disabled=!$('support-confirmed').checked;};
+$('close-support').onclick=()=>$('support-dialog').close();
+$('support-dialog').onclose=()=>{supportDraft=null;};
+function commitSupport(remove) {
+  if(!supportDraft || (!remove && !$('support-confirmed').checked))return;
+  try {
+    const {teamId,ids,epoch,revision}=supportDraft;
+    if(epoch!==planEpoch || revision!==lastLibraryText || current()?.id!==teamId)throw Error('排布已变化，请重新选择支援。');
+    const candidate=structuredClone(state);
+    const team=candidate.teams.find(t=>t.id===teamId);
+    if(remove) delete team.supportIds;
+    else {
+      if(team.projectPreset && team.projectPreset.matrixBuffVersion!==1) throw Error('请先重新应用原椰果工程以补齐终伤数据。');
+      team.supportIds=[...ids];
+    }
+    validateSupport(candidate.teams,candidate.matrixSeason,candidate.disabledCharacterIds);
+    updatePresetScores(candidate);
+    const config=validatePlan(candidate);
+    const next=updatePlan(planLibrary,planLibrary.activePlanId,config);
+    writePlanLibrary(next,config);
+    planLibrary=next;
+    state=config;
+    $('support-dialog').close();
+    renderAll();
+    toast(remove?'已移除支援并恢复体力和原回路。':'已应用算力支援，占用三人全部体力。');
+  } catch(error) { $('support-feedback').textContent=error.message; }
+}
+$('save-support').onclick=()=>commitSupport(false);
+$('remove-support').onclick=()=>commitSupport(true);
+
 function renderEditor() {
   const team = current();
   const roles=teamCarries(team);
@@ -1046,6 +1139,8 @@ function renderEditor() {
   $('default-carries').disabled=!team?.resistanceRoles;
   const season=getSeason(state),circuit=selectedCircuit(team,season);
   fillCircuitSelect($('team-circuit'),season,circuit);
+  renderTeamSupport(team);
+  $('team-circuit').disabled=Boolean(team?.supportIds);
   const preset=teamPreset(team);
   let status='';
   if(circuit && !preset)status='已记录本队回路，手填分数按原值使用。';
@@ -1054,7 +1149,7 @@ function renderEditor() {
   else if(circuit?.id==='46')status='按工程标注的异常附加事件计算 30 秒终伤，聚爆效应伤害另加 80%。';
   else if(circuitDamageRules(circuit?.id)?.afterApplication)status='异常附加后刷新 30 秒，当前目标终伤 +25%；霜渐伤害另加 80%。可在工程动作备注中标注「附加异常效应」。';
   else if(circuitDamageRules(circuit?.id)?.unison)status='按响应同奏和声骸命中结算；护盾触发暂未建模。';
-  $('team-circuit-note').textContent=[circuit?.description,status].filter(Boolean).join('\n');
+  $('team-circuit-note').textContent=team?.supportIds?'炼丹期间暂停通常回路，移除支援后恢复。':[circuit?.description,status].filter(Boolean).join('\n');
   $('forget-mode-field').hidden=!(preset && season.id==='s2-phase4' && team.characterIds.includes('1109'));
   $('forget-mode').value=team?.forgetMode??'auto';
   $('team-score').readOnly=Boolean(teamPreset(team));
@@ -1101,6 +1196,12 @@ function renderAxisLocation(node, score, preview) {
 function renderCurrentTotal() {
   const actual = state.teams.reduce((sum, team) => sum + (team.needsScore ? 0 : team.score), 0);
   const pending = state.teams.filter(team => team.needsScore).length;
+  const season = getSeason(state);
+  const showS3 = season.id === 's3-phase1' && season.modeName === '奇点扩张';
+  $('wave-estimate').hidden = !showS3;
+  $('computing-support').hidden = !showS3;
+  $('defeated-waves').textContent = showS3 ? String(defeatedWaveCount(actual, scores.records)) : '';
+  $('wave-estimate-note').textContent = showS3 && pending ? '仅计已出分队伍' : '';
   $('current-total-value').textContent = fmt(actual);
   $('current-total-pending').textContent = pending ? `${pending} 队待填分数，未计入` : '';
   const summary = $('current-total-position');
@@ -1241,6 +1342,8 @@ function renderInspector() {
         }else if(stage.uncreditedScore!==undefined){
           line.append(element('small','muted',`转火所得 ${fmt(stage.uncreditedScore)} 分，未满 300 分，按 0 分计`));
         }
+        if(stage.shiftHits || stage.healedHits)line.append(element('small','muted',
+          '恒谐·偏移覆盖 '+(stage.shiftHits??0)+' 击 · 受治疗增伤覆盖 '+(stage.healedHits??0)+' 击'));
         if(stage.paradoxNeedsRefresh)line.append(element('small','muted','旧快照未计入悖谬，请重新应用原椰果工程。'));
         if(stage.stackEvents){
           const label=stage.stackLabel;
@@ -1258,9 +1361,9 @@ function renderInspector() {
       box.append(element('p','muted preset-note',preset.name+' · '+(axisLabels[preset.axisKind]??axisLabels[preset.cycles===1?'full':'single'])));
       if(preset.matrixBuffVersion===1){
         const circuit=selectedCircuit(team,getSeason(state)),rules=circuitDamageRules(circuit?.id);
-        const label=rules?circuit.name+'已计入':circuit?circuit.name+'（仅记录）':'无回路';
+        const label=team.supportIds?'炼丹 · 终伤 +40% 已计入':rules?circuit.name+'已计入':circuit?circuit.name+'（仅记录）':'无回路';
         const season=getSeason(state);
-        const note=season.id==='s3-phase1'?'飞廉之猩按谐度破坏叠层，海维夏按已标注的震谐伤害计入终伤加成；天演溯心响应同奏当击叠悖谬，两层全抗归零；无常凶鹭的生命条件和海维夏的偏移触发暂仅展示。':season.id!=='s2-phase4'?'无冠者的同奏增伤按当前目标逐击结算':
+        const note=season.id==='s3-phase1'?'飞廉之猩按谐度破坏叠层，海维夏按已标注的震谐伤害计入终伤加成；天演溯心响应同奏当击叠悖谬，两层全抗归零；无常凶鹭按有计时的动作备注「附加恒谐·偏移」「受到治疗」计算，受治疗标在受益角色轨道，修改后需重新应用。生命条件和海维夏的偏移暂仅展示。':season.id!=='s2-phase4'?'无冠者的同奏增伤按当前目标逐击结算':
           preset.bossEventVersion===2?'迷航按角色首次输出和特殊施放叠层；装备声骸 Q 伤害按 2 层计算':'请重新应用此工程，以载入逐击易伤区并结算 S2-4 Boss 性质';
         box.append(element('p','muted preset-note',label+' · '+note));
       }
@@ -1796,6 +1899,11 @@ function saveDisabledCharacterSettings(profile=null) {
     checkLibraryRevision();
     const impact = disabledCharacterImpact(disabledCharacterDraft);
     const config=impact.library.plans.find(plan => plan.id===impact.library.activePlanId).config;
+    const supportConflict=config.teams.find(team=>team.supportIds?.some(id=>disabledCharacterDraft.has(id)));
+    if(supportConflict){
+      feedback.textContent='所选角色正在为「'+supportConflict.name+'」提供算力支援，请先编辑或移除该队支援。';
+      return false;
+    }
     if(profile){config.rosterProfileName=profile.name;config.rosterLevels=profile.roster;}
     const nextState = structuredClone(config);
     const updates = [];
@@ -2069,6 +2177,7 @@ function openCharacters() {
   $('dialog-team-score').readOnly=Boolean(teamPreset(team));
   const season=getSeason(state);
   fillCircuitSelect($('dialog-team-circuit'),season,selectedCircuit(team,season));
+  $('dialog-team-circuit').disabled=Boolean(team.supportIds);
   $('dialog-team-score').placeholder = pendingTeam || team.needsScore ? '可稍后填写（5,000分预览）' : '填写本队分数';
   $('dialog-title').textContent = pendingTeam ? '新建队伍' : '编辑队伍';
   $('confirm-characters').textContent = pendingTeam ? '创建队伍' : '保存队伍';
@@ -2273,6 +2382,7 @@ setupBatchProjects({
     const roles=projectRoles(project);
     if(roles.length!==3||roles.some(id=>!id))return '工程中有未识别的角色';
     if(teamUsesDisabledCharacter({characterIds:roles},disabledCharacters))return '本方案已禁用其中的角色';
+    if(state.teams.some(team=>team.supportIds?.some(id=>roles.includes(id))))return '角色已用于算力支援';
     return '';
   },
   async apply(planId,groups,signal,progress){
@@ -2408,6 +2518,55 @@ $('close-disabled-characters').addEventListener('click', () => $('disabled-chara
 $('enable-all-characters').addEventListener('click', () => { disabledCharacterDraft.clear(); renderDisabledCharacterSettings(); });
 $('save-disabled-characters').addEventListener('click', ()=>saveDisabledCharacterSettings());
 const absentChoices=roster=>new Set(disableableCharacters.filter(c=>!Object.hasOwn(roster,c.id)).map(c=>c.id));
+setupReportScan({
+  characters:characterData.entries.filter(c=>!c.download_failed),
+  choices:orderedPickerCharacters,
+  seasons:seasonDefinitions,
+  openPlan:()=>({
+    id:planLibrary.activePlanId, name:activePlan().name, count:state.teams.length,
+    season:state.matrixSeason, hasMarker:state.scoreMarker!=null, epoch:planEpoch, revision:lastLibraryText
+  }),
+  checkTeams(teams,seasonId) {
+    for (const [i,team] of teams.entries()) {
+      const ids=team.characterIds;
+      if (new Set(ids.map(id=>identityById.get(id))).size!==3) return '第 '+(i+1)+' 队有重复角色，请重新选择。';
+      const blocked=ids.find(id=>disabledCharacters.has(id));
+      if (blocked) return '第 '+(i+1)+' 队的'+characterMap.get(blocked).name+'已禁用，请先在当前方案启用该角色。';
+    }
+    const conflicts=staminaConflicts(teams,staminaRules,seasonId,identityById);
+    if (conflicts.length) {
+      const names=conflicts.map(c=>characterMap.get(c.characterId).name+'（'+c.used+'/'+c.limit+' 体）');
+      const matches=seasonDefinitions.filter(s=>!staminaConflicts(teams,staminaRules,s.id,identityById).length);
+      const hint=matches.length===1 ? '可选 '+matches[0].name+'。' : '请核对期次或角色。';
+      return names.join('、')+' 体力不足，'+hint;
+    }
+    const sum=teams.reduce((n,t)=>n+t.score,0);
+    if (sum>scoreTables.get(seasonId).records.at(-1).cumulative_points_after) return '合计超出本期血线，请核对分数或期次。';
+    return '';
+  },
+  apply(plan,teams,seasonId) {
+    if (plan.epoch!==planEpoch || plan.id!==planLibrary.activePlanId || plan.revision!==lastLibraryText)
+      throw Error('当前排布已变动，请重新打开战报识别。');
+    const season=getSeason(seasonId);
+    const sum=teams.reduce((n,t)=>n+t.score,0);
+    const round=scoreTables.get(seasonId).records.find(w=>w.cumulative_points_after>=sum).round;
+    const candidate={
+      ...state, matrixSeason:season.id, matrixVersion:season.name, towerId:season.towerId, staminaSeason:season.id,
+      scoreMarker:season.id===state.matrixSeason ? state.scoreMarker : null,
+      maxRound:Math.max(round,season.id===state.matrixSeason ? state.maxRound : 1),
+      pixelsPerPoint:fitScale(sum,false),
+      teams:packTeams(teams.map((team,i)=>({
+        ...team, id:crypto.randomUUID(), name:defaultTeamName(team.characterIds,characterMap),
+        nameMode:'auto', color:COLORS[i%COLORS.length]
+      })))
+    };
+    const config=validatePlan(candidate);
+    commitActivePlan(updatePlan(planLibrary,plan.id,config));
+    teamDeletionHistories.delete(plan.id);
+    renderTeamDeletionControls();
+    toast('已按战报顺序导入 '+teams.length+' 支队伍，合计 '+fmt(sum)+' 分。');
+  }
+});
 setupRosterScan({
   characters:characterData.entries.filter(c=>!c.download_failed),choices:orderedPickerCharacters,
   toChoice:id=>pickerChoiceIdByMember.get(id),currentName:()=>state.rosterProfileName,
@@ -2477,10 +2636,13 @@ function updateZoomControls() {
   $('zoom-level').textContent = `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: percentage < 1 ? 3 : 1 }).format(percentage)}%`;
   $('zoom-level').title = '缩小可看到更长的排布，放大可查看细节';
 }
+function fitScale(points,entireBloodline) {
+  const available = Math.max(30, $('timeline-viewport').clientWidth - LABEL - (entireBloodline?0:28));
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, available / points));
+}
 function fitAxis(entireBloodline) {
   const points = entireBloodline ? total() : axisTeamPoints() || waves()[0]?.full_kill_points || 10000;
-  const available = Math.max(30, $('timeline-viewport').clientWidth - LABEL - (entireBloodline?0:28));
-  state.pixelsPerPoint = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, available / points));
+  state.pixelsPerPoint = fitScale(points,entireBloodline);
   renderAll(); $('timeline-viewport').scrollLeft = 0; persist();
 }
 $('fit-teams').addEventListener('click', () => fitAxis(false));
@@ -2686,6 +2848,7 @@ renderBossPropertiesCatalog();
 renderAll();
 $('quick-team').disabled=false;
 $('open-roster-scan').disabled=false;
+$('open-report-scan').disabled=false;
 renderRestoreWarning();
 if (!restoreError) persist();
 if (repairedRosters && !restoreError) toast('已保留队伍与分数，无法识别或同队重复的角色已标为待补选；原始配置备份已保留。');

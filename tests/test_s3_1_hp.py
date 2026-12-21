@@ -19,20 +19,22 @@ class S31SourceTests(unittest.TestCase):
     def test_all_workbook_hp_cells_and_the_first_extrapolated_round(self):
         source = generate_s3_1.read('data/s3_1_hp_source.json')
         waves = generate_s3_1.build()['scoring']['waves']
-        self.assertEqual([w['maxHp'] for w in waves[:45]], [v for row in source['roundHp'] for v in row])
-        self.assertEqual([w['fullPoints'] for w in waves[:45]], [v for row in source['roundPoints'] for v in row])
-        for w in waves[45:]:
+        self.assertEqual([w['maxHp'] for w in waves[:50]], [v for row in source['roundHp'] for v in row])
+        self.assertEqual([w['fullPoints'] for w in waves[:50]], [v for row in source['roundPoints'] for v in row])
+        for i,w in enumerate(waves[:50], 2):
+            self.assertEqual((w['hpSourceCell'], w['sourceCell']), (f'C{i}', f'E{i}'))
+        for w in waves[50:]:
             chest = w['position'] == 5
-            points = (w['maxHp'] * (1147 if chest else 1043) + 500000) // 1000000
+            points = (w['maxHp'] * (11 if chest else 10) + 4800) // 9600
             self.assertEqual(w['fullPoints'], points + (1000 if chest else 0))
         self.assertEqual(waves[24]['maxHp'], 34900241)  # 34,900,240.5 rounds up.
-        self.assertEqual(waves[45]['maxHp'], 59330409)
+        self.assertEqual(waves[50]['maxHp'], 65147116)
         self.assertEqual(waves[-1]['maxHp'], 180317909)
         self.assertTrue(all(w['inferred'] == (w['round'] >= 4) for w in waves))
 
     def test_rejects_an_hp_source_for_another_season_or_lineup(self):
         original = generate_s3_1.read
-        for change in ({'roundPoints': [[0]*5]*9}, {'roundPoints': []}, {'seasonId':'s2-phase3'}, {'towerId':16}, {'bossOrder':['燎照之骑']*5}):
+        for change in ({'roundPoints': [[0]*5]*10}, {'roundPoints': []}, {'seasonId':'s2-phase3'}, {'towerId':16}, {'bossOrder':['燎照之骑']*5}):
             def read(name):
                 data = original(name)
                 return {**data, **change} if name == 'data/s3_1_hp_source.json' else data

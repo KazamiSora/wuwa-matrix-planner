@@ -1,4 +1,5 @@
 {
+  "computingSupport": { "all": 40, "members": 3, "uses": 2 },
   "circuits": {
     "43": { "all": 20, "skill": 20 },
     "45": { "echo": 65, "unison": 25 },
@@ -13,6 +14,7 @@
     "650000041": { "unison": 40 }
   },
   "s3Phase1Bosses": {
+    "650000049": { "shiftFinal": 30, "shiftSeconds": 30, "healedFinal": 10, "healedSeconds": 5 },
     "947000007": { "unisonResponseFinal": 15, "maxStacks": 2 },
     "674700014": { "tremor": 100 }
   },

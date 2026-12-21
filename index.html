@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>终焉矩阵血线排布 V0.6.2</title>
+  <title>终焉矩阵血线排布 V0.6.8</title>
   <link rel="icon" type="image/png" sizes="256x256" href="assets/app/lily.png">
   <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="calculation-overlay.css">
 </head>
 <body>
   <header class="app-header">
-    <a class="brand" href="./"><img class="brand-symbol" src="assets/app/lily.png" alt="莉莉" width="42" height="42"><span>终焉矩阵<span class="brand-sub">血线排布 / V0.6.2</span></span></a>
+    <a class="brand" href="./"><img class="brand-symbol" src="assets/app/lily.png" alt="莉莉" width="42" height="42"><span>终焉矩阵<span class="brand-sub">血线排布 / V0.6.8</span></span></a>
     <div class="header-actions"><span class="stage-label">终焉矩阵S3-1（S3第一阶段） · 奇点扩张</span><button id="import-button" class="quiet">导入 JSON</button><button id="export-button">导出 JSON <span aria-hidden="true">↗</span></button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
   </header>
   <nav class="app-views" aria-label="功能页面" role="tablist">
@@ -31,6 +31,7 @@
       <button id="quick-team" class="quick-team-button" disabled>快捷组队 · 连续选人</button>
       <button id="manage-disabled-characters" type="button" class="disabled-characters-button">自主禁用角色</button>
       <button id="open-roster-scan" type="button" disabled>截图识别角色</button>
+      <button id="open-report-scan" type="button" disabled>战报识别队伍与分数</button>
       <button id="batch-afyg" type="button">应用排轴计算</button>
       <p id="disabled-removal-notice" class="disabled-removal-notice" role="status" hidden></p>
       <div class="editor-heading"><h3>队伍设置</h3><div class="team-delete-actions"><button id="undo-team-delete" type="button" class="text-button" aria-label="撤回队伍删除" disabled>撤回</button><button id="redo-team-delete" type="button" class="text-button" aria-label="恢复队伍删除" disabled>恢复</button><button id="delete-team" type="button" class="text-button">删除</button></div></div>
@@ -40,6 +41,11 @@
         <div class="resist-role-controls"><label>主C<select id="main-carry"></select></label><label>副C<select id="sub-carry"></select></label><button type="button" id="default-carries" class="text-button">按站位</button></div>
         <label>本队回路增益<select id="team-circuit" aria-describedby="team-circuit-note"></select></label>
         <small class="muted" id="team-circuit-note"></small>
+        <div id="team-support" hidden>
+          <button type="button" id="edit-support">炼丹 · 算力支援</button>
+          <div id="support-members"></div>
+          <small id="support-status"></small>
+        </div>
         <label id="forget-mode-field" hidden>洛瑟菈的「遗忘」模态<select id="forget-mode"><option value="auto">按工程标注</option><option value="echo">声骸</option><option value="frost">霜渐</option></select><small class="muted">工程未标注时，可在这里指定模态。</small></label>
         <label>本队分数<div class="input-unit"><input id="team-score" type="text" title="支持1k/1w/1.1m等缩写，以及科学计数法1e2；可输入加减式，如10000+500或1w-500" placeholder="如 5k、1.2w、1e4" autocomplete="off" spellcheck="false" maxlength="100" required><span>分</span></div></label>
         <label>起点累计积分 <span class="muted" id="team-start-mode">自动衔接</span><div class="input-unit"><input id="team-start" type="number" readonly aria-readonly="true"><span>分</span></div></label>
@@ -59,7 +65,11 @@
       <section id="startup-error" class="restore-warning" role="alert" hidden></section>
       <section id="stamina-conflict-panel" class="stamina-conflict-panel" role="alert" hidden></section>
       <div class="timeline-card">
-        <div class="timeline-toolbar"><div class="current-total-summary" aria-live="polite"><div class="current-total-heading"><span>当前总分：</span><strong id="current-total-value">0</strong><span>分</span><small id="current-total-pending" class="muted"></small></div><div class="current-total-details"><div id="current-total-position" class="current-total-position"></div><div id="current-total-progress" class="current-total-progress" title="百分比按该 Boss 总分计算，包含击杀奖励"></div></div></div><div class="view-controls"><label for="max-round">显示至</label><select id="max-round"></select><span class="control-divider"></span><button id="zoom-out" title="缩小" aria-label="缩小">−</button><input id="zoom" aria-label="时间轴缩放" type="range" min="0.000001" max="0.24" step="0.000001"><span id="zoom-level" class="zoom-level">100%</span><button id="zoom-in" title="放大" aria-label="放大">＋</button><button id="fit-teams" class="quiet">全部队伍</button><button id="fit-bloodline" class="quiet">全部血线</button><button id="jump-selected" class="quiet">定位选中队伍</button></div></div>
+        <div class="timeline-toolbar"><div class="current-total-summary" aria-live="polite"><div class="current-total-heading"><span>当前总分：</span><strong id="current-total-value">0</strong><span>分</span><small id="current-total-pending" class="muted"></small></div>
+          <div class="wave-estimate" id="wave-estimate" hidden title="按当前血线的完整击杀分数估算，含矩阵奇藏击杀奖励。实际进度以游戏内结算为准。">
+            <span>预计击败波次</span><strong id="defeated-waves"></strong><span>波</span><small id="wave-estimate-note"></small>
+          </div>
+          <div class="current-total-details"><div id="current-total-position" class="current-total-position"></div><div id="current-total-progress" class="current-total-progress" title="百分比按该 Boss 总分计算，包含击杀奖励"></div></div></div><div class="view-controls"><label for="max-round">显示至</label><select id="max-round"></select><span class="control-divider"></span><button id="zoom-out" title="缩小" aria-label="缩小">−</button><input id="zoom" aria-label="时间轴缩放" type="range" min="0.000001" max="0.24" step="0.000001"><span id="zoom-level" class="zoom-level">100%</span><button id="zoom-in" title="放大" aria-label="放大">＋</button><button id="fit-teams" class="quiet">全部队伍</button><button id="fit-bloodline" class="quiet">全部血线</button><button id="jump-selected" class="quiet">定位选中队伍</button></div></div>
         <form id="score-locator" class="score-locator">
           <label for="target-score">目标总分</label><div class="input-unit"><input id="target-score" aria-label="目标总分" type="text" title="支持1k/1w/1.1m等缩写，以及科学计数法1e2；可输入加减式，如10000+500或1w-500" autocomplete="off" spellcheck="false" maxlength="100" required><span>分</span></div>
           <button type="submit" id="locate-score">定位并标记</button><button type="button" id="clear-score-marker" class="quiet">清除标记</button>
@@ -74,6 +84,11 @@
       <details class="simulation-notes"><summary>为什么推演分数和实战有差距？</summary><dl id="simulation-notes"></dl></details>
       <div class="usage-note"><span class="note-number">01</span><span>填写得分，后续队伍自动首尾衔接。</span><span class="note-number">02</span><span>拖动排序，第一队始终从 0 分开始。</span><span class="note-number">03</span><span>斜纹为矩阵奇藏击杀奖励，单独计分。</span></div>
       <p class="data-note" id="matrix-data-note"></p>
+      <details id="computing-support" hidden>
+        <summary>算力支援 <span>S3-1 · 奇点扩张 · 规则说明</span></summary>
+        <p>每阶段最多使用 <strong>2 次</strong>。在队伍设置中选择 <strong>3 名</strong>已拥有、尚未消耗疲劳的五星角色，预留三人的全部体力。炼丹按本队最终伤害提升 <strong>40%</strong> 推演，手填分数按原值使用。</p>
+        <p>本地规划中，支援替代通常回路。编辑或移除支援后释放原占用。<strong>待实测</strong>　游戏内具体名单、撤回规则、与通常回路的叠加关系。公告展示值为 45%，本版按 40% 试算。</p>
+      </details>
       <section class="matrix-details" id="matrix-details">
         <div class="matrix-details-heading"><h2 id="matrix-details-title">矩阵增益</h2><div class="matrix-details-actions"><button id="export-season-config" type="button">导出赛季JSON</button><a id="matrix-details-source" target="_blank" rel="noopener noreferrer">来源：Nanoka</a></div></div>
         <details id="circuit-buffs" class="matrix-content-collapse">
@@ -157,6 +172,50 @@
     <div id="pair-selection" aria-live="polite"></div>
     <div class="plan-dialog-actions"><button type="button" id="undo-pair-pick">撤回上一位</button><button type="button" id="save-pair" class="primary">保存二人组</button></div>
     <p id="pair-feedback" role="status"></p>
+  </dialog>
+  <dialog id="support-dialog" aria-labelledby="support-title">
+    <div class="dialog-header"><h2 id="support-title">炼丹 · 算力支援</h2><button id="close-support" type="button" aria-label="关闭算力支援" class="quiet">×</button></div>
+    <p id="support-target"></p>
+    <p class="muted">选择 3 名满体力五星，确认后占用全部体力。本队改用终伤 +40% 试算，暂停通常回路。手填分数保持原值。</p>
+    <div id="support-grid"></div>
+    <p id="support-feedback" role="status"></p>
+    <label><input type="checkbox" id="support-confirmed"> 我已确认拥有这三名角色，且游戏中可用于支援</label>
+    <div class="report-actions">
+      <button id="remove-support" type="button" class="danger-quiet">移除支援并释放体力</button>
+      <button id="save-support" type="button" class="primary" disabled>确认占用并应用</button>
+    </div>
+  </dialog>
+  <dialog id="report-scan" aria-labelledby="report-title">
+    <div class="dialog-header">
+      <h2 id="report-title">战报识别队伍与分数</h2>
+      <button type="button" id="close-report" class="quiet" aria-label="关闭战报识别">×</button>
+    </div>
+    <p class="report-warning" id="report-warning"></p>
+    <div class="report-tools">
+      <button type="button" id="pick-report">选择战报图片</button>
+      <input type="file" id="report-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <span class="muted">或按 Ctrl+V 粘贴完整战报</span>
+      <label>血线与体力期次 <select id="report-season"></select></label>
+    </div>
+    <p id="report-status" role="status">请保留左侧队号、三名角色头像和右侧加分。图片仅在本机识别。</p>
+    <div id="report-rows"></div>
+    <div class="report-footer">
+      <div>
+        <div id="report-summary"></div>
+        <div id="report-errors" role="alert"></div>
+        <label id="report-mismatch" hidden><input type="checkbox" id="report-accept"> 已核对分数，按上方各队合计导入</label>
+      </div>
+      <button id="report-locate" type="button" hidden>定位待核对项</button>
+      <button type="button" id="report-review" class="primary" disabled>核对并导入</button>
+    </div>
+  </dialog>
+  <dialog id="report-confirm" aria-labelledby="report-confirm-title">
+    <h2 id="report-confirm-title">确认覆盖当前方案？</h2>
+    <p id="report-confirm-description"></p>
+    <div class="report-actions">
+      <button type="button" id="report-back" autofocus>返回核对</button>
+      <button type="button" class="danger" id="report-overwrite">确认覆盖</button>
+    </div>
   </dialog>
   <dialog id="roster-scan" aria-labelledby="scan-title">
     <div class="dialog-header"><h2 id="scan-title">截图识别角色</h2><button type="button" id="close-roster-scan" aria-label="关闭截图识别">✕</button></div>

@@ -13,7 +13,7 @@ try {
   await mkdir('outputs', { recursive: true });
   await seedTestPlans(page);await page.goto(process.env.MATRIX_URL || 'http://127.0.0.1:4173');
   await page.locator('#quick-team').click();
-  assert.deepEqual(await page.locator('.character-choice').evaluateAll(nodes => nodes.slice(0, 7).map(node => node.getAttribute('aria-label'))), ['守岸人','莫宁','穗穗','莉莉','维里奈','卜灵','白芷']);
+  assert.deepEqual(await page.locator('.character-choice').evaluateAll(nodes => nodes.slice(0, 8).map(node => node.getAttribute('aria-label'))), ['守岸人','莫宁','穗穗','莉莉','露希尔','维里奈','卜灵','白芷']);
   const lily = page.getByRole('button', { name: '莉莉', exact: true });
   await lily.locator('img').evaluate(image => image.decode());
   assert.equal(await lily.getAttribute('data-element'), '5');

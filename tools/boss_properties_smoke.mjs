@@ -41,7 +41,7 @@ try {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#boss-properties-details'), '::details-content').opacity === '1');
   const hideEmpty = page.locator('#boss-property-hide-empty');
   assert.equal(await hideEmpty.getAttribute('aria-pressed'), 'false');
-  assert.equal(await page.locator('.boss-property-card').count(), 23);
+  assert.equal(await page.locator('.boss-property-card').count(), 24);
   assert.ok((await page.locator('#boss-properties-list').innerText()).includes('无特殊增伤性质'));
   for (const period of propertyCatalog.seasons) {
     await page.locator('#boss-season-filters').getByRole('button', { name: period.label, exact: true }).click();
@@ -63,9 +63,9 @@ try {
   assert.equal(await hideEmpty.getAttribute('aria-pressed'), 'true');
   assert.doesNotMatch(await page.locator('#boss-properties-list').innerText(), /无特殊增伤性质/);
   await hideEmpty.click();
-  assert.equal(await page.locator('.boss-property-card').count(), 23);
+  assert.equal(await page.locator('.boss-property-card').count(), 24);
   await hideEmpty.click();
-  assert.deepEqual(await cardNames(), ['封庭械囿', '无冠者', '天傀劫煞', '飞廉之猩', '达妮娅', '辛吉勒姆', '无常凶鹭', '海维夏', '天演溯心', '无铭探索者', '炉芯机骸', '伤痕', '矩阵集群', '万囮牢·朽躯', '朔雷之鳞']);
+  assert.deepEqual(await cardNames(), ['封庭械囿', '无冠者', '天傀劫煞', '飞廉之猩', '达妮娅', '辛吉勒姆', '无常凶鹭', '海维夏', '天演溯心', '无常凶鹭', '无铭探索者', '炉芯机骸', '伤痕', '矩阵集群', '万囮牢·朽躯', '朔雷之鳞']);
   assert.equal((await cardNames()).filter(name => name === '辛吉勒姆').length, 1);
   assert.equal(await page.locator('#boss-season-filters button').count(), 11);
   assert.equal(await page.locator('#boss-properties-coverage, .boss-property-provenance').count(), 0);
@@ -89,14 +89,14 @@ try {
   assert.deepEqual(await cardNames(), ['封庭械囿']);
   await page.locator('#boss-properties-search').fill('迷航');
   assert.deepEqual(await cardNames(), ['辛吉勒姆']);
-  assert.equal(await page.locator('#boss-properties-results').innerText(), '1 / 23 条 Boss 记录');
+  assert.equal(await page.locator('#boss-properties-results').innerText(), '1 / 24 条 Boss 记录');
   await page.locator('#boss-properties-search').fill('不存在的Boss');
   assert.equal(await page.locator('.boss-property-card').count(), 0);
   assert.match(await page.locator('.boss-property-empty').innerText(), /没有找到匹配/);
   await page.locator('#boss-properties-search').fill('S2-4');
   assert.deepEqual(await cardNames(), ['飞廉之猩', '达妮娅', '无冠者', '辛吉勒姆']);
   await page.locator('#boss-properties-search').fill('');
-  assert.equal(await page.locator('.boss-property-card').count(), 15);
+  assert.equal(await page.locator('.boss-property-card').count(), 16);
   await page.locator('#boss-properties-details').screenshot({ path: 'outputs/boss-properties-list.png' });
 
   for (const index of [1, 2, 3]) {

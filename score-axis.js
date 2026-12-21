@@ -27,6 +27,13 @@ export function visibleWaves(records, maxRound) {
   return records.filter(wave => wave.round <= maxRound);
 }
 
+// A chest's final threshold includes the entire kill bonus. Count against
+// the unrounded score, independent of the display range and placeholder bars.
+export function defeatedWaveCount(score, records) {
+  const next = records.findIndex(wave => wave.cumulative_points_after > score);
+  return next < 0 ? records.length : next;
+}
+
 export function bossScoreAtRemainingHp(wave, remainingPercent) {
   if (!Number.isFinite(remainingPercent) || remainingPercent < 0 || remainingPercent > 100) throw new RangeError('剩余血量百分比须为 0—100');
   if (!Number.isFinite(wave?.damage_points_at_full_hp) || !Number.isFinite(wave.full_kill_points) || !Number.isFinite(wave.kill_bonus) || wave.damage_points_at_full_hp <= 0 || wave.kill_bonus < 0 || wave.full_kill_points < wave.damage_points_at_full_hp) throw new TypeError('Boss 分数数据无效');
@@ -228,6 +235,26 @@ export function matrixInfo(config) {
   return { id: season.id, towerId: season.towerId, name: season.name, scoreReady: season.scoring.waves.length > 0, provisional: season.scoring.status === 'provisional', maxRound: season.maxRound };
 }
 
+export const computingSupport = matrixDamageRules.computingSupport;
+
+export function validateSupport(teams, seasonId, disabled = []) {
+  const supported = teams.filter(team => team.supportIds !== undefined);
+  if (!supported.length) return;
+  if (seasonId !== 's3-phase1') throw Error('算力支援仅适用于 S3-1 奇点扩张。');
+  if (supported.length > computingSupport.uses) throw Error('本阶段最多使用两次算力支援。');
+  const occupied = new Set(teams.flatMap(t => t.characterIds).map(id => supportIdentity.get(id)));
+  for (const team of supported) {
+    if (!Array.isArray(team.supportIds) || team.supportIds.length !== computingSupport.members)
+      throw Error('算力支援需选择 3 名五星角色。');
+    for (const id of team.supportIds) {
+      const identity = supportIdentity.get(id);
+      if (!identity || disabled.includes(id)) throw Error('支援角色须为已启用的五星角色。');
+      if (occupied.has(identity)) throw Error(roleNames.get(id)+'已上阵或已用于算力支援。');
+      occupied.add(identity);
+    }
+  }
+}
+
 export function validateConfig(value, characterIds, records, identityById = new Map(), staminaRules, options = {}) {
   if (!value || value.version !== 1) throw new Error('请导入 version: 1 JSON 配置');
   const matrix = matrixInfo(value);
@@ -267,6 +294,7 @@ export function validateConfig(value, characterIds, records, identityById = new 
     combinedScore += team.score;
   }
   if (combinedScore > total + 1e-7) throw new Error('所有队伍的总分超出当前血线轴，请增加显示轮次');
+  validateSupport(value.teams, matrix.id, value.disabledCharacterIds);
   const normalized = structuredClone(value);
   normalized.maxRound = Math.min(normalized.maxRound, maxRound);
   normalized.matrixSeason = matrix.id;
@@ -285,6 +313,7 @@ import matrixDamageRules from './config/matrix_damage_rules.json' with {type:'js
 import characters from './data/characters.json' with {type:'json'};
 import {specialEchoCast} from './cingulum.js';
 const roleNames=new Map(characters.entries.map(c=>[c.id,c.name]));
+const supportIdentity=new Map(characters.entries.filter(c=>c.rank===5 && !c.download_failed).map(c=>[c.id,characterIdentity(c)]));
 
 export function circuitDamageRules(id){
   return matrixDamageRules.circuits[id]??null;
@@ -352,6 +381,8 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
   if(timedCircuit && (!Array.isArray(preset.roundSeconds)||preset.roundSeconds.length!==preset.cycles))
     return {reason:'请重新应用椰果工程以载入异常附加事件和计时。'};
   let roundStart=0;
+  const healedAt=new Map();
+  let markedShiftAt=null;
   for (let round = 0; round < preset.cycles; round++) {
     const hits=preset.roundOrders ? preset.roundOrders[round].map(i=>preset.hits[i]) : preset.hits;
     for (const hit of hits) {
@@ -360,6 +391,14 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
       const boss=season.bosses[wave.boss_position-1];
       const supportedBoss=season.id==='s2-phase4' || (season.id==='s3-phase1' && boss.id==='607750002');
       const rule=damageFactor && preset.bossEventVersion===2 ? (supportedBoss?matrixDamageRules.s2Phase4Bosses[boss.id]:season.id==='s3-phase1'?matrixDamageRules.s3Phase1Bosses[boss.id]:null) : null;
+      const time=Number.isFinite(hit.roundSecond)?roundStart+hit.roundSecond:null;
+      if (hit.castOnly && (hit.receivedHealing || hit.heronShift)) {
+        if (season.id==='s3-phase1' && time!==null && preset.roundSeconds?.[round]>0) {
+          if (hit.receivedHealing) healedAt.set(hit.source,time);
+          if (hit.heronShift && rule?.shiftSeconds) markedShiftAt={index,time};
+        }
+        continue;
+      }
       const statusOnly=hit.castOnly && hit.statusApplication;
       const paradox=rule?.unisonResponseFinal && preset.paradoxVersion===1;
       if(hit.castOnly && hit.unisonResponse && !paradox)continue;
@@ -372,7 +411,6 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
         stages.push(next);
       }
       const stage = stages.at(-1);
-      const time=Number.isFinite(hit.roundSecond)?roundStart+hit.roundSecond:null;
       if(timedCircuit && (time===null || !(preset.roundSeconds[round]>0)) && (!hit.castOnly||statusOnly))
         return {reason:'异常效应强化需要伤害区间的参考线计时，请补齐工程计时后重新应用。'};
       const applicationActive=!!timedCircuit && time!==null && time<(stage.applicationUntil??-Infinity);
@@ -388,6 +426,17 @@ export function simulatePreset(preset, season, waves, start, damageFactor, forge
         const equippedEcho=hit.echoName || (hit.echo && /\(声骸技能\)$/.test(hit.name));
         const damageStacks=rule.echo && equippedEcho ? 2 : (stage.stacks??0);
         let extra=damageStacks*(rule.tuneBreak??rule.echo??rule.unisonResponseFinal??0);
+        if (rule.shiftSeconds && time!==null && preset.roundSeconds?.[round]>0) {
+          if (markedShiftAt?.index===index && time>=markedShiftAt.time && time<markedShiftAt.time+rule.shiftSeconds) {
+            extra+=rule.shiftFinal;
+            stage.shiftHits=(stage.shiftHits??0)+1;
+          }
+          const healed=healedAt.get(hit.source);
+          if (time>=healed && time<healed+rule.healedSeconds) {
+            extra+=rule.healedFinal;
+            stage.healedHits=(stage.healedHits??0)+1;
+          }
+        }
         if(rule.fullStacks && damageStacks===rule.maxStacks)extra+=rule.fullStacks;
         if(hit.abnormal)extra+=rule.abnormal??0;
         if(hit.tremor)extra+=rule.tremor??0;

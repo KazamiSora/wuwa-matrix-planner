@@ -1,6 +1,6 @@
 const skinManifest=new URL('../data/recognition_skins.json',import.meta.url);
 const size=32;
-function canvasImage(image,x,y,w,h,outW,outH){
+export function canvasImage(image,x,y,w,h,outW,outH){
   const canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(image,x,y,w,h,0,0,outW,outH);
@@ -67,6 +67,9 @@ function communityCards({data,width,height}){
   return cards.sort((a,b)=>Math.abs(a.y-b.y)<Math.min(a.w,b.w)*.12?a.x-b.x:a.y-b.y);
 }
 let templatePromise;
+export function portraitTemplates(characters){
+  return templatePromise??=loadTemplates(characters).catch(err=>{templatePromise=null;throw err;});
+}
 async function loadTemplates(characters){
   const skins=await fetch(skinManifest).then(r=>r.json());
   const all=[...characters.map(c=>({id:c.id,file:c.icon_file})),...skins];
@@ -90,6 +93,17 @@ function portraitError(template,card,shiftX,shiftY){
     n++;
   }
   return n>85?sum/(3*n):Infinity;
+}
+export function matchPortrait(templates,samples,maxError=42,margin=2){
+  const ranked=templates.map(t=>{
+    let err=Infinity;
+    for(const card of samples)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)err=Math.min(err,portraitError(t.data,card,dx,dy));
+    return {t,err};
+  }).sort((a,b)=>a.err-b.err);
+  const best=ranked[0];
+  // Alternative skins of one character are not competing matches.
+  const rival=ranked.find(candidate=>!candidate.t.variants.some(v=>best.t.variants.some(b=>b.id===v.id)));
+  return {variants:best.t.variants, confident:best.err<=maxError && (!rival || rival.err-best.err>=margin)};
 }
 function roverElement(card){
   let r=0,g=0,b=0,n=0;
@@ -185,7 +199,7 @@ export async function recognizeRoster(blob,characters){
   const img=await createImageBitmap(blob);
   try{
     if(img.width*img.height>36e6)throw Error('图片过大，请分两次粘贴');
-    const templates=await (templatePromise??=loadTemplates(characters).catch(err=>{templatePromise=null;throw err;}));
+    const templates=await portraitTemplates(characters);
     const posterScale=Math.min(1,1200/img.width,7200/img.height);
     const poster=communityCards(canvasImage(img,0,0,img.width,img.height,Math.max(1,Math.round(img.width*posterScale)),Math.max(1,Math.round(img.height*posterScale))));
     const community=poster.length>0;
@@ -195,21 +209,15 @@ export async function recognizeRoster(blob,characters){
     for(const box of cards){
       const c={x:box.x/scale,y:box.y/scale,w:box.w/scale};
       const samples=[1,.94,1.06].map(k=>canvasImage(img,c.x+(1-k)*c.w/2,c.y-c.w*k,c.w*k,c.w*k,size,size).data);
-      const ranked=templates.map(t=>{
-        let err=Infinity;
-        for(const card of samples)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)err=Math.min(err,portraitError(t.data,card,dx,dy));
-        return {t,err};
-      }).sort((a,b)=>a.err-b.err);
-      const best=ranked[0],variant=best.t.variants[0],ch=characters.find(c=>c.id===variant.id);
+      const {variants,confident}=matchPortrait(templates,samples);
+      const variant=variants[0],ch=characters.find(c=>c.id===variant.id);
       let id=variant.id;
       if(ch.name.startsWith('漂泊者')){
-        const element=roverElement(samples[0]);id=best.t.variants.find(v=>characters.find(c=>c.id===v.id)?.element===element)?.id??null;
+        const element=roverElement(samples[0]);id=variants.find(v=>characters.find(c=>c.id===v.id)?.element===element)?.id??null;
       }
       const preview=document.createElement('canvas');preview.width=64;preview.height=64;
       preview.getContext('2d').drawImage(img,c.x,c.y-c.w,c.w,c.w,0,0,64,64);
-      // Two skins of the same resonator can have almost identical faces.
-      const rival=ranked.find(candidate=>!candidate.t.variants.some(v=>best.t.variants.some(b=>b.id===v.id)));
-      result.push({id:best.err<=42&&(!rival||rival.err-best.err>=2)?id:null,level:readLevel(img,c,community),skin:variant.skin??'',preview:preview.toDataURL('image/webp'),box:c});
+      result.push({id:confident?id:null,level:readLevel(img,c,community),skin:variant.skin??'',preview:preview.toDataURL('image/webp'),box:c});
     }
     return result;
   }finally{img.close();}

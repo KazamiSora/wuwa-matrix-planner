@@ -12,16 +12,16 @@ try{
  await page.locator('#max-round').selectOption('30');await page.locator('#fit-bloodline').click();
  const boss=page.locator('.boss-segment');assert.equal(await boss.count(),150);
  assert.equal(await page.locator('.boss-name').filter({hasText:'推算'}).count(),135);
- for (const [i,hp,points] of [[0,7296274,6080],[4,8025902,8357],[5,11449980,10973],[10,23266827,24236],[15,24430168,25481],[20,30246875,31547],[44,58167068,67718],[45,59330409,61882],[149,180317909,207825]]){
+ for (const [i,hp,points] of [[0,7296274,6080],[4,8025902,8357],[5,11449980,10973],[10,23266827,24236],[15,24430168,25448],[20,30246875,31507],[44,58167068,67650],[45,59330409,61803],[49,63983774,74315],[50,65147116,67862],[149,180317909,207614]]){
   await boss.nth(i).focus();await page.keyboard.press('Enter');
   assert.equal(Number((await page.locator('#boss-total-hp').innerText()).replaceAll(',','')),hp);
   assert.equal(Number((await page.locator('#boss-total-points').innerText()).replace(/[^\d]/g,'')),points);
   assert.equal((await page.locator('#boss-total-hp-label').innerText()).includes('推算'),i>=15);
   await page.keyboard.press('Escape');
  }
- for(const [i,score] of [[4,32677],[9,93706],[14,218310]]){
+ for(const [i,score] of [[4,32677],[9,93706],[14,218310],[44,1542159],[49,1870955]]){
   await page.locator('#target-score').fill(String(score));await page.locator('#locate-score').click();
   assert.equal((await cfg()).scoreMarker,score);
  }
- console.log('PASS S3-1 HP and full scores in Boss dialogs; R4 and R5 linear step, R4 label, 3 round-end totals, all 150 waves.');
+ console.log('PASS S3-1 HP and full scores in Boss dialogs; R4 and R5 linear step, R4 label, 5 round-end totals, all 150 waves.');
 }finally{await browser.close();}

@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {mkdir,readFile,mkdtemp} from 'node:fs/promises';
+import {buildSeasonScores} from '../season-config.js';
 const {chromium}=await import(pathToFileURL(process.env.MATRIX_PLAYWRIGHT||path.join(os.homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')));
 const url=process.env.MATRIX_URL||'http://127.0.0.1:4173';
 const options={executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true};
@@ -41,6 +42,9 @@ try{
  const importedTeam=(await active()).config.teams[0];
  assert.equal(importedTeam.projectPreset.name,sample.project.name);
  assert.ok(importedTeam.score>0);
+ const actualWaves=buildSeasonScores((await active()).config.matrixSeason).records;
+ assert.equal(await page.locator('#defeated-waves').innerText(),
+   String(actualWaves.filter(w=>w.cumulative_points_after<=importedTeam.score).length));
  const projects=await page.evaluate(()=>JSON.parse(localStorage.getItem('afyg-project-library-v1')));
  assert.equal(projects.items.find(item=>item.id===projects.activeId).raw.project.name,sample.project.name);
  await page.context().close();await open(await browser.newContext());
